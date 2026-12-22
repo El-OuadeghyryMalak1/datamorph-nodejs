@@ -1,7 +1,7 @@
 // Parser XML <-> objet JavaScript.
 // Convention : attribut = clé préfixée par "@", texte d'un élément qui a aussi
 // des attributs = clé "#text".
-const { XMLParser, XMLBuilder } = require('fast-xml-parser');
+const { XMLParser, XMLBuilder, XMLValidator } = require('fast-xml-parser');
 
 const COMMON = {
   ignoreAttributes: false,
@@ -17,6 +17,15 @@ function attributesFirst(node) {
   const rank = (k) => (k.startsWith('@') ? 0 : k === '#text' ? 1 : 2);
   const keys = Object.keys(node).sort((a, b) => rank(a) - rank(b)); // tri stable
   return Object.fromEntries(keys.map((k) => [k, attributesFirst(node[k])]));
+}
+
+// Sans XSD, on vérifie au moins que le XML est bien formé (balises fermées, etc.)
+function assertWellFormed(xml) {
+  const result = XMLValidator.validate(xml);
+  if (result !== true) {
+    const { line, col, msg } = result.err;
+    throw new Error(`XML mal formé, ligne ${line}${col ? `, colonne ${col}` : ''} : ${msg}`);
+  }
 }
 
 function xmlToObject(xml, repeatable = new Set()) {
@@ -40,4 +49,4 @@ function objectToXml(obj) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + builder.build(obj);
 }
 
-module.exports = { xmlToObject, objectToXml };
+module.exports = { assertWellFormed, xmlToObject, objectToXml };

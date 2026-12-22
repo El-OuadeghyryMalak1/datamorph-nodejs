@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Utilisation :
-//   node src/cli.js <commande> <fichier-entrée> --xsd <schema.xsd> [--out <fichier-sortie>]
+//   node src/cli.js <commande> <fichier-entrée> [--xsd <schema.xsd>] [--out <fichier-sortie>]
 // Commandes : xml2json | json2xml | xml2yaml | yaml2xml | validate
 const fs = require('fs');
 const path = require('path');
@@ -16,15 +16,16 @@ const COMMANDS = {
 
 function usage() {
   console.log(`Utilisation :
-  node src/cli.js <commande> <entrée> --xsd <schema.xsd> [--out <sortie>]
+  node src/cli.js <commande> <entrée> [--xsd <schema.xsd>] [--out <sortie>]
 
 Commandes :
   xml2json   XML  -> JSON
   json2xml   JSON -> XML
   xml2yaml   XML  -> YAML
   yaml2xml   YAML -> XML
-  validate   vérifie seulement qu'un XML respecte l'XSD
+  validate   vérifie seulement qu'un XML respecte l'XSD (--xsd obligatoire)
 
+--xsd est optionnel pour les conversions : s'il est donné, le XML est validé.
 Sans --out, le résultat est affiché dans le terminal.`);
 }
 
@@ -39,12 +40,12 @@ async function main() {
   const xsdPath = option(args, '--xsd');
   const outPath = option(args, '--out');
 
-  if (!command || command === '--help' || !input || !xsdPath) {
+  if (!command || command === '--help' || !input || (command === 'validate' && !xsdPath)) {
     usage();
     process.exit(command ? 1 : 0);
   }
 
-  const xsd = fs.readFileSync(xsdPath, 'utf8');
+  const xsd = xsdPath ? fs.readFileSync(xsdPath, 'utf8') : '';
   const text = fs.readFileSync(input, 'utf8');
 
   if (command === 'validate') {

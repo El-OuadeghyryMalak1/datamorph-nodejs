@@ -10,7 +10,6 @@ const MODES = {
 const MODE_FOR_EXT = { xml: 'xml2json', json: 'json2xml', yaml: 'yaml2xml', yml: 'yaml2xml' };
 
 let mode = 'xml2json';
-let defaultXsd = '';
 let baseName = 'resultat';
 let requestId = 0;
 let timer = null;
@@ -54,7 +53,7 @@ async function convert() {
   if (!text.trim()) {
     $('output').value = '';
     refreshCounts();
-    return setStatus('idle', 'Entrée vide : colle un texte ou charge un exemple.');
+    return setStatus('idle', 'Entrée vide : colle un texte ou importe un fichier.');
   }
   const myRequest = ++requestId;
   setStatus('busy', 'Conversion en cours…');
@@ -68,7 +67,8 @@ async function convert() {
     if (myRequest !== requestId) return; // une conversion plus récente est partie entre-temps
     if (data.ok) {
       $('output').value = data.result;
-      setStatus('ok', `${MODES[mode].from} → ${MODES[mode].to} réussi. Le XML respecte le schéma XSD.`);
+      const checked = $('xsd').value.trim() ? 'Le XML respecte le schéma XSD.' : 'Sans XSD : XML non validé.';
+      setStatus('ok', `${MODES[mode].from} → ${MODES[mode].to} réussi. ${checked}`);
     } else {
       $('output').value = '';
       const [first, ...rest] = data.error.split('\n');
@@ -137,17 +137,6 @@ async function copyResult() {
   setTimeout(() => { button.textContent = 'Copier'; }, 1400);
 }
 
-async function loadSample() {
-  const response = await fetch(`/api/sample?mode=${mode}`);
-  const data = await response.json();
-  defaultXsd = data.xsd;
-  $('xsd').value = data.xsd;
-  $('input').value = data.input;
-  $('output').value = '';
-  baseName = 'journal';
-  refreshCounts();
-  setStatus('idle', 'Exemple chargé : clique sur « Convertir ».');
-}
 
 /* ---------- événements ---------- */
 
@@ -158,12 +147,11 @@ document.querySelectorAll('.seg').forEach((button) => {
     $('output').value = '';
     refreshCounts();
     if ($('input').value.trim() && $('auto').checked) convert();
-    else setStatus('idle', 'Conversion changée : charge un exemple ou colle ton texte.');
+    else setStatus('idle', 'Conversion changée : colle ton texte ou importe un fichier.');
   });
 });
 
 $('convert').addEventListener('click', convert);
-$('sample').addEventListener('click', async () => { await loadSample(); if ($('auto').checked) convert(); });
 $('auto').addEventListener('change', () => { if ($('auto').checked && $('input').value.trim()) convert(); });
 
 $('input').addEventListener('input', () => { refreshCounts(); scheduleAuto(); });
@@ -207,7 +195,6 @@ function toggleXsd(open) {
 }
 $('xsdToggle').addEventListener('click', () => toggleXsd($('xsdPanel').hidden));
 $('xsdClose').addEventListener('click', () => toggleXsd(false));
-$('xsdReset').addEventListener('click', () => { $('xsd').value = defaultXsd; setStatus('idle', 'Schéma XSD réinitialisé.'); scheduleAuto(); });
 $('xsdImport').addEventListener('click', () => $('xsdFile').click());
 $('xsdFile').addEventListener('change', async (e) => {
   if (e.target.files[0]) {
@@ -228,4 +215,3 @@ document.addEventListener('keydown', (e) => {
 
 setMode(mode);
 refreshCounts();
-loadSample().then(convert);

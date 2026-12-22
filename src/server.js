@@ -41,24 +41,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, type, read(file));
     }
 
-    // Exemple d'entrée adapté à la conversion choisie
-    if (req.method === 'GET' && url.pathname === '/api/sample') {
-      const mode = url.searchParams.get('mode');
-      const xsd = read('samples', 'etml.xsd');
-      const xml = read('samples', 'journal.xml');
-      let input = xml;
-      if (mode === 'json2xml') input = await xmlToJson(xml, xsd);
-      if (mode === 'yaml2xml') input = await xmlToYaml(xml, xsd);
-      return sendJson(res, 200, { xsd, input });
-    }
 
     if (req.method === 'POST' && url.pathname === '/api/convert') {
       const { mode, text, xsd } = JSON.parse(await readBody(req));
       if (!MODES[mode]) return sendJson(res, 400, { ok: false, error: `Conversion inconnue : ${mode}` });
+      if (!text || !text.trim()) return sendJson(res, 400, { ok: false, error: 'Le texte à convertir est vide.' });
       try {
         return sendJson(res, 200, { ok: true, result: await MODES[mode](text, xsd) });
       } catch (err) {
-        return sendJson(res, 200, { ok: false, error: err.message });
+        return sendJson(res, 400, { ok: false, error: err.message }); // 400 : erreur dans les données envoyées
       }
     }
 

@@ -15,10 +15,10 @@
         <span class="logo" aria-hidden="true">&lt;/&gt;</span>
         <div>
           <h1>Convertisseur de données</h1>
-          <p>XML · JSON · YAML, validé par un schéma XSD</p>
+          <p>XML · JSON · YAML, avec validation par un schéma XSD (optionnelle)</p>
         </div>
       </div>
-      <button id="xsdToggle" class="btn ghost" aria-expanded="false" aria-controls="xsdPanel">Schéma XSD</button>
+      <button id="xsdToggle" class="btn ghost" aria-expanded="false" aria-controls="xsdPanel">Schéma XSD (optionnel)</button>
     </header>
 
     <section class="toolbar" aria-label="Options de conversion">
@@ -34,7 +34,6 @@
           <span class="track" aria-hidden="true"></span>
           <span>Conversion auto</span>
         </label>
-        <button id="sample" class="btn ghost" type="button">Exemple</button>
         <button id="convert" class="btn primary" type="button">Convertir <kbd>Ctrl&nbsp;↵</kbd></button>
       </div>
     </section>
@@ -79,15 +78,15 @@
       <div class="drawer-head">
         <div>
           <strong>Schéma XSD</strong>
-          <span class="muted">Modifiable. Il sert à valider l'XML et à repérer les éléments répétables.</span>
+          <span class="muted">Optionnel. S'il est rempli, il valide l'XML et indique les éléments répétables. Vide : conversion sans validation.</span>
         </div>
         <div class="pane-tools">
           <button id="xsdImport" class="btn tiny" type="button">Importer un XSD</button>
-          <button id="xsdReset" class="btn tiny" type="button">Réinitialiser</button>
           <button id="xsdClose" class="btn tiny" type="button" aria-label="Fermer">Fermer</button>
         </div>
       </div>
-      <textarea id="xsd" spellcheck="false" autocomplete="off" aria-label="Schéma XSD"></textarea>
+      <textarea id="xsd" spellcheck="false" autocomplete="off" aria-label="Schéma XSD"
+                placeholder="Colle ici le XSD (optionnel)…"></textarea>
     </aside>
 
     <input type="file" id="file" hidden>
