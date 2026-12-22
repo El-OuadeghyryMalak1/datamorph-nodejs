@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Convertisseur XML · JSON · YAML</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">&lt;/&gt;</span>
+        <div>
+          <h1>Convertisseur de données</h1>
+          <p>XML · JSON · YAML, validé par un schéma XSD</p>
+        </div>
+      </div>
+      <button id="xsdToggle" class="btn ghost" aria-expanded="false" aria-controls="xsdPanel">Schéma XSD</button>
+    </header>
+
+    <section class="toolbar" aria-label="Options de conversion">
+      <div class="segmented" role="group" aria-label="Type de conversion">
+        <button type="button" class="seg" data-mode="xml2json" aria-pressed="true">XML → JSON</button>
+        <button type="button" class="seg" data-mode="json2xml" aria-pressed="false">JSON → XML</button>
+        <button type="button" class="seg" data-mode="xml2yaml" aria-pressed="false">XML → YAML</button>
+        <button type="button" class="seg" data-mode="yaml2xml" aria-pressed="false">YAML → XML</button>
+      </div>
+      <div class="toolbar-right">
+        <label class="switch" title="Convertit pendant la saisie">
+          <input type="checkbox" id="auto">
+          <span class="track" aria-hidden="true"></span>
+          <span>Conversion auto</span>
+        </label>
+        <button id="sample" class="btn ghost" type="button">Exemple</button>
+        <button id="convert" class="btn primary" type="button">Convertir <kbd>Ctrl&nbsp;↵</kbd></button>
+      </div>
+    </section>
+
+    <main class="panes">
+      <section class="pane" id="paneIn">
+        <div class="pane-head">
+          <div class="pane-title"><span class="tag" id="inTag">XML</span><span>Entrée</span></div>
+          <div class="pane-tools">
+            <button id="import" class="btn tiny" type="button">Importer</button>
+            <button id="clear" class="btn tiny" type="button">Effacer</button>
+          </div>
+        </div>
+        <textarea id="input" spellcheck="false" autocomplete="off" aria-label="Entrée"
+                  placeholder="Colle ton texte ici, ou glisse un fichier…"></textarea>
+        <div class="pane-foot"><span id="inCount">0 ligne · 0 caractère</span></div>
+      </section>
+
+      <button id="swap" class="swap" type="button" title="Inverser : le résultat devient l'entrée" aria-label="Inverser" disabled>⇄</button>
+
+      <section class="pane" id="paneOut">
+        <div class="pane-head">
+          <div class="pane-title"><span class="tag" id="outTag">JSON</span><span>Résultat</span></div>
+          <div class="pane-tools">
+            <button id="copy" class="btn tiny" type="button" disabled>Copier</button>
+            <button id="download" class="btn tiny" type="button" disabled>Télécharger</button>
+          </div>
+        </div>
+        <textarea id="output" spellcheck="false" readonly aria-label="Résultat"
+                  placeholder="Le résultat apparaît ici."></textarea>
+        <div class="pane-foot"><span id="outCount">0 ligne · 0 caractère</span></div>
+      </section>
+    </main>
+
+    <div id="status" class="status" data-kind="idle" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="statusText">Prêt.</span>
+    </div>
+    <pre id="details" class="details" hidden></pre>
+
+    <aside id="xsdPanel" class="drawer" hidden aria-label="Schéma XSD">
+      <div class="drawer-head">
+        <div>
+          <strong>Schéma XSD</strong>
+          <span class="muted">Modifiable. Il sert à valider l'XML et à repérer les éléments répétables.</span>
+        </div>
+        <div class="pane-tools">
+          <button id="xsdImport" class="btn tiny" type="button">Importer un XSD</button>
+          <button id="xsdReset" class="btn tiny" type="button">Réinitialiser</button>
+          <button id="xsdClose" class="btn tiny" type="button" aria-label="Fermer">Fermer</button>
+        </div>
+      </div>
+      <textarea id="xsd" spellcheck="false" autocomplete="off" aria-label="Schéma XSD"></textarea>
+    </aside>
+
+    <input type="file" id="file" hidden>
+    <input type="file" id="xsdFile" accept=".xsd,.xml,text/xml" hidden>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

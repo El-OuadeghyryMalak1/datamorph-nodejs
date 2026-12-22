@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <!-- Types simples personnalisés (énumérations) -->
+  <xs:simpleType name="typeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="course"/>
+      <xs:enumeration value="nage"/>
+      <xs:enumeration value="velo"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="uniteType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="km"/>
+      <xs:enumeration value="miles"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- distance = valeur décimale + attribut unite -->
+  <xs:complexType name="distanceType">
+    <xs:simpleContent>
+      <xs:extension base="xs:decimal">
+        <xs:attribute name="unite" type="uniteType" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- une séance d'entraînement -->
+  <xs:complexType name="seanceType">
+    <xs:sequence>
+      <xs:element name="duree" type="xs:duration"/>
+      <xs:element name="distance" type="distanceType"/>
+      <xs:element name="lieu" type="xs:string"/>
+      <xs:element name="commentaires" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="date" type="xs:dateTime" use="required"/>
+    <xs:attribute name="type" type="typeType" use="required"/>
+    <xs:attribute name="rythmeCard" type="xs:positiveInteger" use="required"/>
+  </xs:complexType>
+
+  <!-- le journal : 0 à n séances -->
+  <xs:complexType name="journalseanceType">
+    <xs:sequence>
+      <xs:element name="seance" type="seanceType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="journalseance" type="journalseanceType"/>
+</xs:schema>
