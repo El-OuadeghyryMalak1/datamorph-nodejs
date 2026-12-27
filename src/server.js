@@ -57,11 +57,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Introuvable');
+  res.end('Not found');
 });
 
 if (require.main === module) {
-  server.listen(PORT, '127.0.0.1', () => console.log(`Interface : http://localhost:${PORT}`));
+  server.listen(PORT, '127.0.0.1', () => console.log(`Server: http://localhost:${PORT}`));
 }
 
 module.exports = { server };

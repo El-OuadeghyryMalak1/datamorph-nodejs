@@ -22,13 +22,12 @@ function assertWellFormed(xml) {
   }
 }
 
-function xmlToObject(xml, repeatable = new Set()) {
+function xmlToObject(xml) {
   const parser = new XMLParser({
     ...COMMON,
     ignoreDeclaration: true,
     parseTagValue: false,
     parseAttributeValue: false,
-    isArray: (name) => repeatable.has(name),
   });
   return attributesFirst(parser.parse(xml));
 }

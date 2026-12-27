@@ -7,8 +7,8 @@ async function validate(xml, xsd) {
     xml: [{ fileName: 'document.xml', contents: xml }],
     schema: [xsd],
   });
-  const errors = (result.errors || []).map((e) =>
-    (e.loc ? `Line ${e.loc.lineNumber}: ` : '') + (e.message || e.rawMessage || String(e)));
+  const errors = result.errors.map((e) =>
+    (e.loc ? `Line ${e.loc.lineNumber}: ` : '') + e.message);
   return { valid: result.valid, errors };
 }
 
