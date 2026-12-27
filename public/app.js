@@ -44,6 +44,12 @@ function setText(id, text) {
   $(id).value = text;
   refreshGutter($(id));
   refreshStats();
+  refreshGoValidate();
+}
+
+// Le bouton « Valider avec ce XSD » n'apparaît que lorsqu'un XSD vient d'être généré.
+function refreshGoValidate() {
+  $('go-validate').hidden = !(to() === 'xsd' && $('output').value);
 }
 
 document.querySelectorAll('textarea').forEach((textarea) => {
@@ -58,6 +64,7 @@ function updateTags() {
     $(tagId).dataset.format = format;
   }
   refreshStats();
+  refreshGoValidate();
 }
 
 function setStatus(text, kind = '') {
@@ -94,7 +101,7 @@ async function convert() {
   try {
     const { result } = await postJson('api/convert', { from: from(), to: to(), input: $('input').value });
     setText('output', result);
-    setStatus(`${from().toUpperCase()} → ${to().toUpperCase()} : conversion réussie.`, 'ok');
+    setStatus(`${from().toUpperCase()} → ${to().toUpperCase()} : ${to() === 'xsd' ? 'schéma généré.' : 'conversion réussie.'}`, 'ok');
   } catch (err) {
     setText('output', '');
     setStatus(err.message || 'Serveur injoignable.', 'error');
@@ -193,6 +200,20 @@ function takeXml() {
   setText('xml', xml);
 }
 
+// Raccourci : emporte le XSD généré et le document (converti en XML si besoin) dans l'onglet Valider.
+async function goValidate() {
+  try {
+    setText('xml', from() === 'xml'
+      ? $('input').value
+      : (await postJson('api/convert', { from: from(), to: 'xml', input: $('input').value })).result);
+    setText('xsd', $('output').value);
+    openTab('validate');
+    validate();
+  } catch (err) {
+    setStatus(err.message, 'error');
+  }
+}
+
 function takeXsd() {
   if (to() !== 'xsd' || !$('output').value) {
     return showVerdict('error', "Générez d'abord un XSD : onglet Convertir, cible XSD, puis Convertir.");
@@ -252,6 +273,7 @@ $('download').addEventListener('click', download);
 $('validate').addEventListener('click', validate);
 $('take-xml').addEventListener('click', takeXml);
 $('take-xsd').addEventListener('click', takeXsd);
+$('go-validate').addEventListener('click', goValidate);
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key === 'Enter') ($('panel-validate').hidden ? convert : validate)();
 });
