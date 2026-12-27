@@ -52,14 +52,6 @@ JSON and YAML have no attributes, so the app uses these rules:
 | `POST /api/convert`   | `{ "from", "to", "input" }`    | `{ "result" }` or `400 { "error" }`          |
 | `POST /api/validate`  | `{ "xml", "xsd" }`             | `{ "valid", "errors" }` or `400 { "error" }` |
 
-## Command line
-
-```bash
-node src/cli.js xml json books.xml                 # prints the JSON
-node src/cli.js xml xsd books.xml --out books.xsd  # writes the generated XSD to a file
-node src/cli.js validate books.xml books.xsd       # validates
-```
-
 ## Project structure
 
 ```
@@ -68,7 +60,6 @@ src/xsd.js        generates an XSD from a tree
 src/convert.js    source → target conversion
 src/validate.js   XML + XSD validation
 src/server.js     web server (Node's http module, no framework)
-src/cli.js        command line
 public/           web interface (index.html, style.css, app.js)
 test/             tests (node:test)
 ```
