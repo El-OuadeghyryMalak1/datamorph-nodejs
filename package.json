@@ -1,7 +1,7 @@
 {
-  "name": "xml-converter",
+  "name": "datamorph-nodejs",
   "version": "1.0.0",
-  "description": "Convertisseur XML <-> JSON et XML <-> YAML, avec validation optionnelle par un schéma XSD (TP Échange de données et interopérabilité, Master WISD)",
+  "description": "DataMorph: convert data between XML, JSON and YAML, generate an XSD schema and validate XML against it (Data Exchange and Interoperability lab, Master WISD)",
   "main": "src/convert.js",
   "scripts": {
     "test": "node --test",

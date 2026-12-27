@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/xml-converter.iml" filepath="$PROJECT_DIR$/.idea/xml-converter.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/datamorph-nodejs.iml" filepath="$PROJECT_DIR$/.idea/datamorph-nodejs.iml" />
     </modules>
   </component>
 </project>
