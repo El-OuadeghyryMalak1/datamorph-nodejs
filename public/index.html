@@ -7,37 +7,21 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- ===== Haut de page sombre ===== -->
-  <div class="hero">
+  <!-- ===== En-tête ===== -->
+  <header class="hero">
     <span class="streaks" aria-hidden="true"></span>
-
-    <header class="topbar">
-      <span class="brand"><span class="brand-mark" aria-hidden="true">⇄</span> Convertisseur</span>
-      <nav>
-        <a href="#atelier">Atelier</a>
-        <a href="#regles">Règles</a>
-      </nav>
-      <a class="pill-link" href="#atelier">Commencer</a>
-    </header>
-
-    <section class="intro">
+    <div class="hero-inner">
+      <span class="brand-mark" aria-hidden="true">⇄</span>
+      <div>
+        <h1>Une donnée, <span class="glow">tous ses formats.</span></h1>
+        <p class="lead">Convertissez XML, JSON et YAML, générez le schéma XSD et validez vos documents.</p>
+      </div>
       <p class="badge">XML · JSON · YAML · <span>XSD</span></p>
-      <h1>Une donnée.<br>Tous ses formats.</h1>
-      <p class="lead">Collez un XML, un JSON ou un YAML : convertissez-le, générez son schéma XSD et vérifiez-le, en un clic.</p>
-      <a class="cta" href="#atelier">Ouvrir l'atelier <span aria-hidden="true">→</span></a>
-    </section>
-
-    <!-- petites cartes de verre décoratives -->
-    <div class="floaters" aria-hidden="true">
-      <span class="glass f1" data-format="xml">&lt;livre annee="1965"&gt;</span>
-      <span class="glass f2" data-format="json">{ "titre": "Dune" }</span>
-      <span class="glass f3" data-format="yaml">titre: Dune</span>
-      <span class="glass f4" data-format="xsd">✓ schéma respecté</span>
     </div>
-  </div>
+  </header>
 
   <!-- ===== L'atelier ===== -->
-  <main class="bench" id="atelier">
+  <main class="bench">
     <div class="bench-bar">
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-convert" aria-controls="panel-convert" aria-selected="true">Convertir</button>
@@ -148,40 +132,6 @@
       </div>
     </section>
   </main>
-
-  <!-- ===== Les règles ===== -->
-  <section class="rules" id="regles">
-    <p class="badge light">Comment ça marche</p>
-    <h2>Quatre règles, aucune surprise.</h2>
-    <p class="lead">JSON et YAML n'ont ni attributs ni schéma : voici comment l'application fait le pont.</p>
-
-    <div class="rule-grid">
-      <article class="rule featured">
-        <span class="icon">@</span>
-        <h3>Les attributs</h3>
-        <p>Un attribut devient une clé qui commence par <code>@</code>.</p>
-        <code class="example">annee="1965" → "@annee"</code>
-      </article>
-      <article class="rule">
-        <span class="icon">#</span>
-        <h3>Le texte</h3>
-        <p>Le texte d'un élément qui a aussi des attributs va dans <code>#text</code>.</p>
-        <code class="example">&lt;prix devise="MAD"&gt;120&lt;/prix&gt;</code>
-      </article>
-      <article class="rule">
-        <span class="icon">[ ]</span>
-        <h3>Les répétitions</h3>
-        <p>Un élément répété devient une liste, et une liste redevient des éléments.</p>
-        <code class="example">&lt;livre/&gt;&lt;livre/&gt; → [ … ]</code>
-      </article>
-      <article class="rule">
-        <span class="icon">✓</span>
-        <h3>Le schéma deviné</h3>
-        <p>Le XSD est déduit de vos valeurs : nombre, date, booléen, sinon texte.</p>
-        <code class="example">1965 → xs:integer</code>
-      </article>
-    </div>
-  </section>
 
   <footer class="footer">Module Échange de données et interopérabilité · Master WISD · FSDM Fès</footer>
 
