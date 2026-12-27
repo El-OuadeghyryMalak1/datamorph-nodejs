@@ -1,7 +1,3 @@
-// Génère un schéma XSD à partir d'un arbre (venu d'un XML, d'un JSON ou d'un YAML).
-// L'XSD est « deviné » : noms des éléments, attributs (@), texte (#text), éléments répétés,
-// et un type simple par valeur (nombre, booléen, date, sinon texte).
-
 const TYPES = [
   ['xs:boolean', /^(true|false)$/],
   ['xs:integer', /^-?\d+$/],
@@ -12,14 +8,12 @@ const TYPES = [
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// Le type le plus précis qui convient à TOUTES les valeurs vues (sinon xs:string).
 function simpleType(values) {
   const texts = values.map((v) => (v === null || v === undefined ? '' : String(v)));
   const found = TYPES.find(([, pattern]) => texts.every((t) => pattern.test(t)));
   return found ? found[0] : 'xs:string';
 }
 
-// Une même balise peut apparaître plusieurs fois : on regarde tous ses exemples (samples).
 function element(name, samples, pad, { optional = false, repeated = false } = {}) {
   const occurs = (optional ? ' minOccurs="0"' : '') + (repeated ? ' maxOccurs="unbounded"' : '');
   const open = `${pad}<xs:element name="${name}"${occurs}`;
@@ -28,7 +22,6 @@ function element(name, samples, pad, { optional = false, repeated = false } = {}
     return `${open} type="${simpleType(samples)}"/>`;
   }
 
-  // <prix>8</prix> à côté de <prix devise="EUR">8</prix> : le premier devient { "#text": "8" }
   const objects = samples.map((s) => (isObject(s) ? s : { '#text': s }));
   const keys = [...new Set(objects.flatMap(Object.keys))];
   const inAll = (key) => objects.every((o) => key in o);

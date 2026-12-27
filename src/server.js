@@ -1,7 +1,3 @@
-// Interface web locale : node src/server.js  ->  http://localhost:3000
-// Aucune dépendance en plus : module http de Node.
-//   POST /api/convert   { from, to, input }  ->  { result }          (400 { error } si problème)
-//   POST /api/validate  { xml, xsd }         ->  { valid, errors }   (400 { error } si vide)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -57,7 +53,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, await validate(xml, xsd));
     }
   } catch (err) {
-    return sendJson(res, 400, { error: err.message }); // 400 : erreur dans les données envoyées
+    return sendJson(res, 400, { error: err.message });
   }
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

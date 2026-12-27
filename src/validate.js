@@ -1,5 +1,3 @@
-// Validation d'un document XML contre un XSD (libxml2 compilé en WebAssembly,
-// donc rien à installer à part `npm install`, et aucun accès aux fichiers du serveur).
 const { validateXML } = require('xmllint-wasm');
 
 async function validate(xml, xsd) {

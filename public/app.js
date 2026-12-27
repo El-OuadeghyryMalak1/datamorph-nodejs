@@ -19,8 +19,6 @@ const from = () => document.querySelector('input[name=from]:checked').value;
 const to = () => document.querySelector('input[name=to]:checked').value;
 const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
 
-/* ---------- éditeurs : numéros de ligne + barre d'état ---------- */
-
 function refreshGutter(textarea) {
   const gutter = textarea.previousElementSibling;
   const lines = textarea.value.split('\n').length;
@@ -39,7 +37,6 @@ function refreshStats() {
   $('stats').textContent = right ? `${left}  →  ${right}` : left;
 }
 
-// Toute écriture dans une zone passe par ici, pour garder numéros et stats à jour.
 function setText(id, text) {
   $(id).value = text;
   refreshGutter($(id));
@@ -47,7 +44,6 @@ function setText(id, text) {
   refreshGoValidate();
 }
 
-// Le bouton « Valider avec ce XSD » n'apparaît que lorsqu'un XSD vient d'être généré.
 function refreshGoValidate() {
   $('go-validate').hidden = !(to() === 'xsd' && $('output').value);
 }
@@ -83,8 +79,6 @@ async function postJson(url, body) {
   return data;
 }
 
-/* ---------- onglets ---------- */
-
 function openTab(name) {
   for (const tab of ['convert', 'validate']) {
     $(`tab-${tab}`).setAttribute('aria-selected', tab === name);
@@ -93,8 +87,6 @@ function openTab(name) {
 }
 $('tab-convert').addEventListener('click', () => openTab('convert'));
 $('tab-validate').addEventListener('click', () => openTab('validate'));
-
-/* ---------- conversion ---------- */
 
 async function convert() {
   $('convert').disabled = true;
@@ -110,7 +102,6 @@ async function convert() {
   }
 }
 
-// Inverser : le résultat devient la source, et source / cible s'échangent.
 function swap() {
   if (to() === 'xsd') return setStatus('An XSD cannot be converted: use it in the "Validate with XSD" tab.', 'error');
   const [oldFrom, oldTo] = [from(), to()];
@@ -124,7 +115,6 @@ function swap() {
   setStatus();
 }
 
-// L'exemple est écrit en XML ; pour JSON ou YAML, on le fait convertir par le serveur.
 async function loadExample() {
   try {
     setText('input', from() === 'xml'
@@ -151,8 +141,6 @@ async function copy() {
   setStatus('Result copied.', 'ok');
 }
 
-/* ---------- validation ---------- */
-
 function showVerdict(kind, title, errors = []) {
   const box = $('validate-status');
   box.className = kind;
@@ -172,7 +160,6 @@ function showVerdict(kind, title, errors = []) {
   box.append(list);
 }
 
-// Un clic sur une erreur sélectionne la ligne fautive dans le document.
 function selectLine(textarea, line) {
   const lines = textarea.value.split('\n');
   const start = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
@@ -200,7 +187,6 @@ function takeXml() {
   setText('xml', xml);
 }
 
-// Raccourci : emporte le XSD généré et le document (converti en XML si besoin) dans l'onglet Valider.
 async function goValidate() {
   try {
     setText('xml', from() === 'xml'
@@ -221,8 +207,6 @@ function takeXsd() {
   setText('xsd', $('output').value);
 }
 
-/* ---------- fichiers ---------- */
-
 const FORMAT_OF_EXTENSION = { xml: 'xml', json: 'json', yaml: 'yaml', yml: 'yaml' };
 
 async function loadFile(file, target) {
@@ -233,7 +217,6 @@ async function loadFile(file, target) {
   updateTags();
 }
 
-// Un seul <input type=file> pour tous les boutons « Ouvrir » : data-open dit quelle zone remplir.
 let openTarget = 'input';
 document.querySelectorAll('[data-open]').forEach((button) => button.addEventListener('click', () => {
   openTarget = button.dataset.open;
@@ -241,7 +224,7 @@ document.querySelectorAll('[data-open]').forEach((button) => button.addEventList
 }));
 $('file').addEventListener('change', async () => {
   await loadFile($('file').files[0], openTarget);
-  $('file').value = ''; // permet de rouvrir le même fichier
+  $('file').value = '';
 });
 
 const inputPanel = $('input-panel');
@@ -252,8 +235,6 @@ inputPanel.addEventListener('drop', (e) => {
   inputPanel.classList.remove('dragover');
   loadFile(e.dataTransfer.files[0], 'input');
 });
-
-/* ---------- événements ---------- */
 
 document.querySelectorAll('input[name=from], input[name=to]').forEach((radio) => radio.addEventListener('change', () => {
   updateTags();
