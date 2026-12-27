@@ -28,10 +28,13 @@ Node.js 18 or later. To run the tests: `npm test`.
 
 ## The two tabs
 
-| Convert | Validate with XSD |
-|:---:|:---:|
-| <img src="docs/convert.jpg" alt="Convert tab" width="100%"> | <img src="docs/validate.jpg" alt="Validate tab" width="100%"> |
-| Pick a source and a target, press **Convert** (or Ctrl + Enter). | Paste an XML and an XSD, press **Check document**. Click an error to jump to its line. |
+**Convert**: pick a source and a target, then press **Convert** (or Ctrl + Enter).
+
+<img src="docs/convert.jpg" alt="Convert tab: XML converted to JSON" width="100%">
+
+**Validate with XSD**: paste an XML and an XSD, then press **Check document**. Click an error to jump to its line.
+
+<img src="docs/validate.jpg" alt="Validate tab: the faulty line is selected" width="100%">
 
 ## Try it in one minute
 
