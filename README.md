@@ -1,73 +1,170 @@
-# DataMorph (Node.js)
+<p align="center">
+  <img src="docs/banner.svg" alt="DataMorph: XML, JSON, YAML and XSD" width="100%">
+</p>
 
-A **Node.js** web app that converts data between **XML, JSON and YAML**,
-**generates an XSD schema** from a document, and **validates** an XML document against an XSD.
+<p align="center">
+  <b>Paste a document, pick a format, get the result.</b><br>
+  XML ⇄ JSON ⇄ YAML conversion, XSD generation and XSD validation, in one web page.
+</p>
 
-Lab project for the *Data Exchange and Interoperability* module (Master WISD, FSDM Fez).
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white" alt="Node.js 18+">
+  <img src="https://img.shields.io/badge/tests-10%20passing-4f5bff" alt="10 tests passing">
+  <img src="https://img.shields.io/badge/framework-none-1424c8" alt="No framework">
+</p>
 
-## Run the project
+---
 
-Requirements: Node.js 18 or later.
+## ⚡ Quick start
 
 ```bash
 npm install
-npm run web      # web interface: http://localhost:3000
-npm test         # automated tests
+npm run web        # then open http://localhost:3000
 ```
 
-## What the app does
+Node.js 18 or later. To run the tests: `npm test`.
 
-**Convert tab**: pick a **source** format (XML, JSON, YAML) and a **target** format (XML, JSON, YAML, XSD).
-Choosing XSD as the target generates a schema from your data.
+> Also available in Java (Jakarta EE): [datamorph-java](https://github.com/El-OuadeghyryMalak1/datamorph-java). Same interface, same API.
 
-**Validate with XSD tab**: paste an XML document and an XSD schema, then click **Check document**.
-Each error shows its line; clicking it selects that line in the document.
-After generating an XSD, the **Validate with this XSD** button fills this tab for you.
+## 🖥️ The two tabs
 
-## How it works
+| Convert | Validate with XSD |
+|:---:|:---:|
+| <img src="docs/convert.jpg" alt="Convert tab" width="100%"> | <img src="docs/validate.jpg" alt="Validate tab" width="100%"> |
+| Pick a source and a target, press **Convert** (or Ctrl + Enter). | Paste an XML and an XSD, press **Check document**. Click an error to jump to its line. |
 
-```
-text (XML | JSON | YAML) ──read──▶ JavaScript object tree ──write──▶ text (XML | JSON | YAML | XSD)
-```
+## 🧭 Try it in one minute
 
-JSON and YAML have no attributes, so the app uses these rules:
+1. Click **Example**: a small library of books appears in XML.
+2. Choose **JSON** as target, then **Convert**.
+3. Choose **XSD** as target: the schema is generated from the data.
+4. Click **Validate with this XSD →**: the document is valid ✓.
+5. In `document.xml`, change `year="1965"` to `year="unknown"`, then **Check document**: the error points to line 3 ✗.
+6. Back in Convert, press **⇄ Swap** to convert the result back to XML.
 
-| In XML                                      | In JSON / YAML     |
-|---------------------------------------------|--------------------|
-| attribute `year="1965"`                     | key `"@year"`      |
-| text of an element that also has attributes | key `"#text"`      |
-| repeated element                            | array `[ ... ]`    |
+## 🔁 One document, three formats
 
-**XSD generation**: for each element, the app looks at every occurrence in the document:
-- a repeated element gets `maxOccurs="unbounded"`, an element that is sometimes missing gets `minOccurs="0"`;
-- an attribute present every time gets `use="required"`;
-- the type is guessed from the values: `xs:integer`, `xs:decimal`, `xs:boolean`, `xs:date`, `xs:dateTime`, otherwise `xs:string`.
+JSON and YAML have no attributes, so DataMorph uses three small rules: `@` for an attribute, `#text` for the text next to attributes, and an array for a repeated element. Values stay text, so a round trip gives back the same document.
 
-**Validation**: `xmllint-wasm` (libxml2 compiled to WebAssembly). Nothing else to install, and no access to the server's files.
+<table>
+<tr><th>XML</th><th>JSON</th><th>YAML</th></tr>
+<tr>
+<td>
 
-## API
-
-| Request               | Body (JSON)                    | Response                                     |
-|-----------------------|--------------------------------|----------------------------------------------|
-| `POST /api/convert`   | `{ "from", "to", "input" }`    | `{ "result" }` or `400 { "error" }`          |
-| `POST /api/validate`  | `{ "xml", "xsd" }`             | `{ "valid", "errors" }` or `400 { "error" }` |
-
-## Project structure
-
-```
-src/xml.js        XML ⇄ object tree (@ and #text rules), checks that the XML is well-formed
-src/xsd.js        generates an XSD from a tree
-src/convert.js    source → target conversion
-src/validate.js   XML + XSD validation
-src/server.js     web server (Node's http module, no framework)
-public/           web interface (index.html, style.css, app.js)
-test/             tests (node:test)
+```xml
+<book year="1965">
+  <title>Dune</title>
+  <price currency="MAD">120.50</price>
+</book>
 ```
 
-## Known limitations
+</td>
+<td>
 
-- Values stay **strings** in JSON/YAML (`"1965"`, not `1965`).
-- The generated XSD is **guessed** from a single document, so it may need manual tweaks
-  (for example, a closed list of values becomes `xs:string`).
-- The order of mixed children with different names (`a, b, a`) is not kept, and mixed content
-  (text and elements interleaved, as in XHTML) is not supported.
+```json
+{
+  "book": {
+    "@year": "1965",
+    "title": "Dune",
+    "price": {
+      "@currency": "MAD",
+      "#text": "120.50"
+    }
+  }
+}
+```
+
+</td>
+<td>
+
+```yaml
+book:
+  '@year': '1965'
+  title: Dune
+  price:
+    '@currency': MAD
+    '#text': '120.50'
+```
+
+</td>
+</tr>
+</table>
+
+## 🧩 How it works
+
+Every format is read into **one object tree**, then written in the target format. A new format only needs a reader and a writer.
+
+```mermaid
+flowchart LR
+    X[XML] --> T((object tree))
+    J[JSON] --> T
+    Y[YAML] --> T
+    T --> X2[XML]
+    T --> J2[JSON]
+    T --> Y2[YAML]
+    T --> S[XSD schema]
+```
+
+## 📐 How the XSD is guessed
+
+The generator compares every occurrence of each element in the document:
+
+| It sees… | It writes… |
+|---|---|
+| an element repeated | `maxOccurs="unbounded"` |
+| an element missing somewhere | `minOccurs="0"` |
+| an attribute always present | `use="required"` |
+| values like `1965`, `8` | `xs:integer` |
+| values like `120.50` | `xs:decimal` |
+| `true` / `false`, `2025-01-31`, `2025-01-31T10:00:00` | `xs:boolean`, `xs:date`, `xs:dateTime` |
+| anything else | `xs:string` |
+
+## 🚨 Errors you may see
+
+| Input | Message |
+|---|---|
+| `<a><b></a>` | `Invalid XML. Line 1, column 7: Expected closing tag 'b' …` |
+| `{"a":1,"b":2}` to XML | `Exactly one root key is required: it becomes the root element of the XML.` |
+| empty editor | `The input is empty.` |
+| XML that breaks the schema | `Line 3: … 'unknown' is not a valid value of the atomic type 'xs:integer'.` |
+
+## 🗂️ Code map
+
+| File | Job |
+|---|---|
+| `src/server.js` | Web server: serves the page and the two API routes |
+| `src/convert.js` | Picks the reader and the writer for each format |
+| `src/xml.js` | XML ⇄ object tree with the `@` / `#text` rules |
+| `src/xsd.js` | Generates the XSD from an object tree |
+| `src/validate.js` | Checks an XML against an XSD (libxml2) |
+| `public/` | The page: `index.html`, `style.css`, `app.js` |
+| `test/converter.test.js` | 10 automated tests |
+
+**Libraries:** `fast-xml-parser` (XML), `js-yaml` (YAML), `xmllint-wasm` (XSD validation). The server uses Node's built-in `http` module, with no framework.
+
+## 🔌 API
+
+```bash
+curl -X POST http://localhost:3000/api/convert \
+  -H "Content-Type: application/json" \
+  -d '{"from":"xml","to":"json","input":"<note>hello</note>"}'
+```
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/convert` | `from` (xml, json, yaml), `to` (xml, json, yaml, xsd), `input` | `{ result }` |
+| `POST /api/validate` | `xml`, `xsd` | `{ valid, errors }` |
+
+A wrong input returns `400 { error }`.
+
+## 📝 Good to know
+
+- 2 MB maximum per request.
+- JSON and YAML need exactly one root key, which becomes the XML root.
+- The XSD is guessed from one example: a closed list of values stays `xs:string`.
+- Siblings with different names lose their order (`a, b, a`), and text mixed with elements is grouped in `#text`.
+- XML comments and processing instructions are dropped.
+
+---
+
+<p align="center"><sub>Data Exchange & Interoperability module · Master WISD · FSDM Fez</sub></p>
