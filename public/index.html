@@ -7,101 +7,183 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="hero">
-    <p class="eyebrow">Échange de données · Interopérabilité</p>
-    <h1>Convertisseur <span class="f-xml">XML</span> · <span class="f-json">JSON</span> · <span class="f-yaml">YAML</span></h1>
-    <p class="subtitle">Convertissez vos données d'un format à l'autre, générez leur schéma XSD et validez-les.</p>
-  </header>
+  <!-- ===== Haut de page sombre ===== -->
+  <div class="hero">
+    <span class="streaks" aria-hidden="true"></span>
 
-  <main>
-    <!-- ===== Conversion ===== -->
-    <section aria-labelledby="convert-title">
-      <h2 id="convert-title" class="visually-hidden">Conversion</h2>
+    <header class="topbar">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">⇄</span> Convertisseur</span>
+      <nav>
+        <a href="#atelier">Atelier</a>
+        <a href="#regles">Règles</a>
+      </nav>
+      <a class="pill-link" href="#atelier">Commencer</a>
+    </header>
 
-      <div class="toolbar">
-        <fieldset class="picker">
-          <legend>De</legend>
-          <label><input type="radio" name="from" value="xml" checked><span>XML</span></label>
-          <label><input type="radio" name="from" value="json"><span>JSON</span></label>
-          <label><input type="radio" name="from" value="yaml"><span>YAML</span></label>
+    <section class="intro">
+      <p class="badge">XML · JSON · YAML · <span>XSD</span></p>
+      <h1>Une donnée.<br>Tous ses formats.</h1>
+      <p class="lead">Collez un XML, un JSON ou un YAML : convertissez-le, générez son schéma XSD et vérifiez-le, en un clic.</p>
+      <a class="cta" href="#atelier">Ouvrir l'atelier <span aria-hidden="true">→</span></a>
+    </section>
+
+    <!-- petites cartes de verre décoratives -->
+    <div class="floaters" aria-hidden="true">
+      <span class="glass f1" data-format="xml">&lt;livre annee="1965"&gt;</span>
+      <span class="glass f2" data-format="json">{ "titre": "Dune" }</span>
+      <span class="glass f3" data-format="yaml">titre: Dune</span>
+      <span class="glass f4" data-format="xsd">✓ schéma respecté</span>
+    </div>
+  </div>
+
+  <!-- ===== L'atelier ===== -->
+  <main class="bench" id="atelier">
+    <div class="bench-bar">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-convert" aria-controls="panel-convert" aria-selected="true">Convertir</button>
+        <button role="tab" id="tab-validate" aria-controls="panel-validate" aria-selected="false">Valider avec un XSD</button>
+      </div>
+      <span class="hint"><kbd>Ctrl</kbd> + <kbd>Entrée</kbd></span>
+    </div>
+
+    <!-- Onglet Convertir -->
+    <section id="panel-convert" role="tabpanel" aria-labelledby="tab-convert">
+      <div class="flow">
+        <fieldset class="cards">
+          <legend>Source</legend>
+          <label><input type="radio" name="from" value="xml" checked><span data-format="xml"><b>&lt;/&gt;</b>XML<small>balises</small></span></label>
+          <label><input type="radio" name="from" value="json"><span data-format="json"><b>{ }</b>JSON<small>objets</small></span></label>
+          <label><input type="radio" name="from" value="yaml"><span data-format="yaml"><b>a:</b>YAML<small>indentation</small></span></label>
         </fieldset>
 
-        <button id="swap" class="round" type="button" title="Inverser : le résultat devient l'entrée" aria-label="Inverser">⇄</button>
+        <div class="pipe">
+          <span class="line" aria-hidden="true"></span>
+          <button id="convert" type="button" title="Convertir (Ctrl + Entrée)">Convertir <span class="arrow" aria-hidden="true">→</span></button>
+          <button id="swap" type="button" title="Le résultat devient la source">⇄ Inverser</button>
+        </div>
 
-        <fieldset class="picker">
-          <legend>Vers</legend>
-          <label><input type="radio" name="to" value="xml"><span>XML</span></label>
-          <label><input type="radio" name="to" value="json" checked><span>JSON</span></label>
-          <label><input type="radio" name="to" value="yaml"><span>YAML</span></label>
-          <label><input type="radio" name="to" value="xsd"><span>XSD</span></label>
+        <fieldset class="cards">
+          <legend>Cible</legend>
+          <label><input type="radio" name="to" value="xml"><span data-format="xml"><b>&lt;/&gt;</b>XML<small>balises</small></span></label>
+          <label><input type="radio" name="to" value="json" checked><span data-format="json"><b>{ }</b>JSON<small>objets</small></span></label>
+          <label><input type="radio" name="to" value="yaml"><span data-format="yaml"><b>a:</b>YAML<small>indentation</small></span></label>
+          <label><input type="radio" name="to" value="xsd"><span data-format="xsd"><b>✓</b>XSD<small>schéma</small></span></label>
         </fieldset>
-
-        <button id="convert" class="primary" type="button">Convertir <kbd>Ctrl ↵</kbd></button>
       </div>
 
-      <div class="panels">
-        <div class="panel" id="input-panel">
-          <div class="panel-head">
-            <span class="panel-title">Entrée <span class="tag" id="from-tag">XML</span></span>
+      <div class="editors">
+        <div class="editor" id="input-panel">
+          <div class="editor-head">
+            <span class="file" id="from-tag" data-format="xml">entree.xml</span>
             <span class="tools">
               <button type="button" id="example">Exemple</button>
-              <button type="button" data-open="input">Ouvrir un fichier</button>
+              <button type="button" data-open="input">Ouvrir…</button>
               <button type="button" id="clear">Effacer</button>
             </span>
           </div>
-          <textarea id="input" spellcheck="false" aria-label="Entrée"
-                    placeholder="Colle ton texte ici, ou glisse un fichier…"></textarea>
+          <div class="code">
+            <pre class="gutter" aria-hidden="true"></pre>
+            <textarea id="input" wrap="off" spellcheck="false" aria-label="Source"
+                      placeholder="Collez vos données ici, ou glissez un fichier…"></textarea>
+          </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span class="panel-title">Résultat <span class="tag" id="to-tag">JSON</span></span>
+        <div class="editor">
+          <div class="editor-head">
+            <span class="file" id="to-tag" data-format="json">resultat.json</span>
             <span class="tools">
               <button type="button" id="copy">Copier</button>
               <button type="button" id="download">Télécharger</button>
             </span>
           </div>
-          <textarea id="output" spellcheck="false" readonly aria-label="Résultat"
-                    placeholder="Le résultat apparaît ici."></textarea>
+          <div class="code">
+            <pre class="gutter" aria-hidden="true"></pre>
+            <textarea id="output" wrap="off" spellcheck="false" readonly aria-label="Résultat"
+                      placeholder="Le résultat apparaîtra ici."></textarea>
+          </div>
         </div>
       </div>
 
-      <p id="convert-status" class="status" role="status" aria-live="polite" hidden></p>
+      <div class="statusbar">
+        <span id="convert-status" role="status" aria-live="polite">Prêt.</span>
+        <span id="stats"></span>
+      </div>
     </section>
 
-    <!-- ===== Validation ===== -->
-    <section class="validation" aria-labelledby="validate-title">
-      <h2 id="validate-title">Validation <span class="f-xsd">XSD</span></h2>
-      <p class="subtitle">Vérifiez qu'un document XML respecte son schéma XSD.</p>
-
-      <div class="panels">
-        <div class="panel">
-          <div class="panel-head">
-            <span class="panel-title">Document <span class="tag" data-format="xml">XML</span></span>
+    <!-- Onglet Valider -->
+    <section id="panel-validate" role="tabpanel" aria-labelledby="tab-validate" hidden>
+      <div class="editors">
+        <div class="editor">
+          <div class="editor-head">
+            <span class="file" data-format="xml">document.xml</span>
             <span class="tools">
-              <button type="button" id="take-xml">Reprendre le XML ci-dessus</button>
-              <button type="button" data-open="xml">Ouvrir</button>
+              <button type="button" id="take-xml">Reprendre la conversion</button>
+              <button type="button" data-open="xml">Ouvrir…</button>
             </span>
           </div>
-          <textarea id="xml" spellcheck="false" aria-label="Document XML" placeholder="Le document XML à vérifier…"></textarea>
+          <div class="code">
+            <pre class="gutter" aria-hidden="true"></pre>
+            <textarea id="xml" wrap="off" spellcheck="false" aria-label="Document XML" placeholder="Le document XML à vérifier…"></textarea>
+          </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span class="panel-title">Schéma <span class="tag" data-format="xsd">XSD</span></span>
+        <div class="editor">
+          <div class="editor-head">
+            <span class="file" data-format="xsd">schema.xsd</span>
             <span class="tools">
               <button type="button" id="take-xsd">Reprendre le XSD généré</button>
-              <button type="button" data-open="xsd">Ouvrir</button>
+              <button type="button" data-open="xsd">Ouvrir…</button>
             </span>
           </div>
-          <textarea id="xsd" spellcheck="false" aria-label="Schéma XSD" placeholder="Le schéma XSD…"></textarea>
+          <div class="code">
+            <pre class="gutter" aria-hidden="true"></pre>
+            <textarea id="xsd" wrap="off" spellcheck="false" aria-label="Schéma XSD" placeholder="Le schéma XSD…"></textarea>
+          </div>
         </div>
       </div>
 
-      <div class="center"><button id="validate" class="primary" type="button">Valider</button></div>
-      <p id="validate-status" class="status" role="status" aria-live="polite" hidden></p>
+      <div class="verdict">
+        <button id="validate" type="button">Vérifier le document <span class="arrow" aria-hidden="true">→</span></button>
+        <div id="validate-status" role="status" aria-live="polite"></div>
+      </div>
     </section>
   </main>
+
+  <!-- ===== Les règles ===== -->
+  <section class="rules" id="regles">
+    <p class="badge light">Comment ça marche</p>
+    <h2>Quatre règles, aucune surprise.</h2>
+    <p class="lead">JSON et YAML n'ont ni attributs ni schéma : voici comment l'application fait le pont.</p>
+
+    <div class="rule-grid">
+      <article class="rule featured">
+        <span class="icon">@</span>
+        <h3>Les attributs</h3>
+        <p>Un attribut devient une clé qui commence par <code>@</code>.</p>
+        <code class="example">annee="1965" → "@annee"</code>
+      </article>
+      <article class="rule">
+        <span class="icon">#</span>
+        <h3>Le texte</h3>
+        <p>Le texte d'un élément qui a aussi des attributs va dans <code>#text</code>.</p>
+        <code class="example">&lt;prix devise="MAD"&gt;120&lt;/prix&gt;</code>
+      </article>
+      <article class="rule">
+        <span class="icon">[ ]</span>
+        <h3>Les répétitions</h3>
+        <p>Un élément répété devient une liste, et une liste redevient des éléments.</p>
+        <code class="example">&lt;livre/&gt;&lt;livre/&gt; → [ … ]</code>
+      </article>
+      <article class="rule">
+        <span class="icon">✓</span>
+        <h3>Le schéma deviné</h3>
+        <p>Le XSD est déduit de vos valeurs : nombre, date, booléen, sinon texte.</p>
+        <code class="example">1965 → xs:integer</code>
+      </article>
+    </div>
+  </section>
+
+  <footer class="footer">Module Échange de données et interopérabilité · Master WISD · FSDM Fès</footer>
 
   <input type="file" id="file" accept=".xml,.xsd,.json,.yaml,.yml,.txt" hidden>
   <script src="app.js"></script>

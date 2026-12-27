@@ -19,17 +19,50 @@ const from = () => document.querySelector('input[name=from]:checked').value;
 const to = () => document.querySelector('input[name=to]:checked').value;
 const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
 
-function showStatus(id, text, kind) {
-  $(id).textContent = text;
-  $(id).className = `status ${kind}`;
-  $(id).hidden = !text;
+/* ---------- éditeurs : numéros de ligne + barre d'état ---------- */
+
+function refreshGutter(textarea) {
+  const gutter = textarea.previousElementSibling;
+  const lines = textarea.value.split('\n').length;
+  gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+  gutter.scrollTop = textarea.scrollTop;
 }
 
+function refreshStats() {
+  const describe = (text, format) => {
+    if (!text) return '';
+    const kb = (new Blob([text]).size / 1024).toFixed(1);
+    return `${format.toUpperCase()} · ${text.split('\n').length} lignes · ${kb} Ko`;
+  };
+  const left = describe($('input').value, from());
+  const right = describe($('output').value, to());
+  $('stats').textContent = right ? `${left}  →  ${right}` : left;
+}
+
+// Toute écriture dans une zone passe par ici, pour garder numéros et stats à jour.
+function setText(id, text) {
+  $(id).value = text;
+  refreshGutter($(id));
+  refreshStats();
+}
+
+document.querySelectorAll('textarea').forEach((textarea) => {
+  textarea.addEventListener('input', () => { refreshGutter(textarea); refreshStats(); });
+  textarea.addEventListener('scroll', () => { textarea.previousElementSibling.scrollTop = textarea.scrollTop; });
+  refreshGutter(textarea);
+});
+
 function updateTags() {
-  for (const [tagId, format] of [['from-tag', from()], ['to-tag', to()]]) {
-    $(tagId).textContent = format.toUpperCase();
+  for (const [tagId, name, format] of [['from-tag', 'entree', from()], ['to-tag', 'resultat', to()]]) {
+    $(tagId).textContent = `${name}.${format}`;
     $(tagId).dataset.format = format;
   }
+  refreshStats();
+}
+
+function setStatus(text, kind = '') {
+  $('convert-status').textContent = text || 'Prêt.';
+  $('convert-status').className = kind;
 }
 
 async function postJson(url, body) {
@@ -43,52 +76,61 @@ async function postJson(url, body) {
   return data;
 }
 
+/* ---------- onglets ---------- */
+
+function openTab(name) {
+  for (const tab of ['convert', 'validate']) {
+    $(`tab-${tab}`).setAttribute('aria-selected', tab === name);
+    $(`panel-${tab}`).hidden = tab !== name;
+  }
+}
+$('tab-convert').addEventListener('click', () => openTab('convert'));
+$('tab-validate').addEventListener('click', () => openTab('validate'));
+
 /* ---------- conversion ---------- */
 
 async function convert() {
   $('convert').disabled = true;
   try {
     const { result } = await postJson('api/convert', { from: from(), to: to(), input: $('input').value });
-    $('output').value = result;
-    showStatus('convert-status', `${from().toUpperCase()} → ${to().toUpperCase()} : conversion réussie.`, 'ok');
+    setText('output', result);
+    setStatus(`${from().toUpperCase()} → ${to().toUpperCase()} : conversion réussie.`, 'ok');
   } catch (err) {
-    $('output').value = '';
-    showStatus('convert-status', err.message || 'Serveur injoignable.', 'error');
+    setText('output', '');
+    setStatus(err.message || 'Serveur injoignable.', 'error');
   } finally {
     $('convert').disabled = false;
   }
 }
 
-// Inverser : le résultat devient l'entrée, et DE / VERS s'échangent.
+// Inverser : le résultat devient la source, et source / cible s'échangent.
 function swap() {
-  if (to() === 'xsd') {
-    return showStatus('convert-status', "Un XSD ne se convertit pas : utilise-le plutôt dans la Validation, plus bas.", 'error');
-  }
+  if (to() === 'xsd') return setStatus("Un XSD ne se convertit pas : utilisez-le dans l'onglet « Valider avec un XSD ».", 'error');
   const [oldFrom, oldTo] = [from(), to()];
   choose('from', oldTo);
   choose('to', oldFrom);
   if ($('output').value) {
-    $('input').value = $('output').value;
-    $('output').value = '';
+    setText('input', $('output').value);
+    setText('output', '');
   }
   updateTags();
-  showStatus('convert-status', '', '');
+  setStatus();
 }
 
 // L'exemple est écrit en XML ; pour JSON ou YAML, on le fait convertir par le serveur.
 async function loadExample() {
   try {
-    $('input').value = from() === 'xml'
+    setText('input', from() === 'xml'
       ? EXAMPLE_XML
-      : (await postJson('api/convert', { from: 'xml', to: from(), input: EXAMPLE_XML })).result;
+      : (await postJson('api/convert', { from: 'xml', to: from(), input: EXAMPLE_XML })).result);
     convert();
   } catch (err) {
-    showStatus('convert-status', err.message, 'error');
+    setStatus(err.message, 'error');
   }
 }
 
 function download() {
-  if (!$('output').value) return showStatus('convert-status', "Rien à télécharger : convertis d'abord.", 'error');
+  if (!$('output').value) return setStatus("Rien à télécharger : convertissez d'abord.", 'error');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([$('output').value], { type: 'text/plain;charset=utf-8' }));
   link.download = `resultat.${to()}`;
@@ -97,22 +139,49 @@ function download() {
 }
 
 async function copy() {
-  if (!$('output').value) return showStatus('convert-status', "Rien à copier : convertis d'abord.", 'error');
+  if (!$('output').value) return setStatus("Rien à copier : convertissez d'abord.", 'error');
   await navigator.clipboard.writeText($('output').value);
-  showStatus('convert-status', 'Résultat copié.', 'ok');
+  setStatus('Résultat copié.', 'ok');
 }
 
 /* ---------- validation ---------- */
+
+function showVerdict(kind, title, errors = []) {
+  const box = $('validate-status');
+  box.className = kind;
+  box.textContent = title;
+  if (!errors.length) return;
+  const list = document.createElement('ul');
+  for (const error of errors) {
+    const line = Number(/^Ligne (\d+)/.exec(error)?.[1]);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = line ? `<b>Ligne ${line}</b>` : '';
+    button.append(line ? error.replace(/^Ligne \d+/, '') : error);
+    if (line) button.addEventListener('click', () => selectLine($('xml'), line));
+    list.append(Object.assign(document.createElement('li'), { title: 'Aller à cette ligne' }));
+    list.lastChild.append(button);
+  }
+  box.append(list);
+}
+
+// Un clic sur une erreur sélectionne la ligne fautive dans le document.
+function selectLine(textarea, line) {
+  const lines = textarea.value.split('\n');
+  const start = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
+  textarea.focus();
+  textarea.setSelectionRange(start, start + (lines[line - 1] || '').length);
+  textarea.scrollTop = (line - 3) * parseFloat(getComputedStyle(textarea).lineHeight);
+}
 
 async function validate() {
   $('validate').disabled = true;
   try {
     const { valid, errors } = await postJson('api/validate', { xml: $('xml').value, xsd: $('xsd').value });
-    showStatus('validate-status', valid
-      ? '✓ Le document respecte le schéma XSD.'
-      : `✗ Le document ne respecte pas le schéma :\n- ${errors.join('\n- ')}`, valid ? 'ok' : 'error');
+    if (valid) showVerdict('ok', '✓ Le document respecte le schéma XSD.');
+    else showVerdict('error', `✗ ${errors.length} erreur(s). Cliquez sur une erreur pour voir la ligne :`, errors);
   } catch (err) {
-    showStatus('validate-status', err.message || 'Serveur injoignable.', 'error');
+    showVerdict('error', err.message || 'Serveur injoignable.');
   } finally {
     $('validate').disabled = false;
   }
@@ -120,15 +189,15 @@ async function validate() {
 
 function takeXml() {
   const xml = from() === 'xml' ? $('input').value : to() === 'xml' ? $('output').value : '';
-  if (!xml.trim()) return showStatus('validate-status', "Il n'y a pas de XML dans la conversion ci-dessus.", 'error');
-  $('xml').value = xml;
+  if (!xml.trim()) return showVerdict('error', "Il n'y a pas de XML dans l'onglet Convertir.");
+  setText('xml', xml);
 }
 
 function takeXsd() {
   if (to() !== 'xsd' || !$('output').value) {
-    return showStatus('validate-status', "Génère d'abord un XSD : choisis VERS XSD puis Convertir.", 'error');
+    return showVerdict('error', "Générez d'abord un XSD : onglet Convertir, cible XSD, puis Convertir.");
   }
-  $('xsd').value = $('output').value;
+  setText('xsd', $('output').value);
 }
 
 /* ---------- fichiers ---------- */
@@ -137,12 +206,10 @@ const FORMAT_OF_EXTENSION = { xml: 'xml', json: 'json', yaml: 'yaml', yml: 'yaml
 
 async function loadFile(file, target) {
   if (!file) return;
-  $(target).value = await file.text();
   const format = FORMAT_OF_EXTENSION[file.name.split('.').pop().toLowerCase()];
-  if (target === 'input' && format) {
-    choose('from', format);
-    updateTags();
-  }
+  if (target === 'input' && format) choose('from', format);
+  setText(target, await file.text());
+  updateTags();
 }
 
 // Un seul <input type=file> pour tous les boutons « Ouvrir » : data-open dit quelle zone remplir.
@@ -175,8 +242,9 @@ $('convert').addEventListener('click', convert);
 $('swap').addEventListener('click', swap);
 $('example').addEventListener('click', loadExample);
 $('clear').addEventListener('click', () => {
-  $('input').value = $('output').value = '';
-  showStatus('convert-status', '', '');
+  setText('input', '');
+  setText('output', '');
+  setStatus();
   $('input').focus();
 });
 $('copy').addEventListener('click', copy);
@@ -185,7 +253,7 @@ $('validate').addEventListener('click', validate);
 $('take-xml').addEventListener('click', takeXml);
 $('take-xsd').addEventListener('click', takeXsd);
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.key === 'Enter') convert();
+  if (e.ctrlKey && e.key === 'Enter') ($('panel-validate').hidden ? convert : validate)();
 });
 
 updateTags();
