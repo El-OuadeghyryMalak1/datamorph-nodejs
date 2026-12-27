@@ -1,217 +1,191 @@
 const $ = (id) => document.getElementById(id);
 
-const MODES = {
-  xml2json: { from: 'XML',  to: 'JSON', outExt: '.json', reverse: 'json2xml' },
-  json2xml: { from: 'JSON', to: 'XML',  outExt: '.xml',  reverse: 'xml2json' },
-  xml2yaml: { from: 'XML',  to: 'YAML', outExt: '.yaml', reverse: 'yaml2xml' },
-  yaml2xml: { from: 'YAML', to: 'XML',  outExt: '.xml',  reverse: 'xml2yaml' },
-};
-// Extension du fichier importé -> conversion à choisir si elle ne correspond pas
-const MODE_FOR_EXT = { xml: 'xml2json', json: 'json2xml', yaml: 'yaml2xml', yml: 'yaml2xml' };
+const EXAMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bibliotheque>
+  <livre annee="1965">
+    <titre>Dune</titre>
+    <auteur>Frank Herbert</auteur>
+    <prix devise="MAD">120.50</prix>
+  </livre>
+  <livre annee="1943">
+    <titre>Le Petit Prince</titre>
+    <auteur>Antoine de Saint-Exupéry</auteur>
+    <prix devise="EUR">8</prix>
+  </livre>
+</bibliotheque>
+`;
 
-let mode = 'xml2json';
-let baseName = 'resultat';
-let requestId = 0;
-let timer = null;
+const from = () => document.querySelector('input[name=from]:checked').value;
+const to = () => document.querySelector('input[name=to]:checked').value;
+const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
 
-/* ---------- affichage ---------- */
-
-function setStatus(kind, text, details) {
-  $('status').dataset.kind = kind;
-  $('statusText').textContent = text;
-  $('details').hidden = !details;
-  $('details').textContent = details || '';
+function showStatus(id, text, kind) {
+  $(id).textContent = text;
+  $(id).className = `status ${kind}`;
+  $(id).hidden = !text;
 }
 
-function countText(value) {
-  const lines = value === '' ? 0 : value.split('\n').length;
-  const chars = value.length;
-  return `${lines} ligne${lines > 1 ? 's' : ''} · ${chars} caractère${chars > 1 ? 's' : ''}`;
+function updateTags() {
+  for (const [tagId, format] of [['from-tag', from()], ['to-tag', to()]]) {
+    $(tagId).textContent = format.toUpperCase();
+    $(tagId).dataset.format = format;
+  }
 }
 
-function refreshCounts() {
-  $('inCount').textContent = countText($('input').value);
-  $('outCount').textContent = countText($('output').value);
-  const hasOutput = $('output').value !== '';
-  $('copy').disabled = !hasOutput;
-  $('download').disabled = !hasOutput;
-  $('swap').disabled = !hasOutput;
-}
-
-function setMode(next) {
-  mode = next;
-  document.querySelectorAll('.seg').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
-  $('inTag').textContent = MODES[next].from;
-  $('outTag').textContent = MODES[next].to;
+async function postJson(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
 }
 
 /* ---------- conversion ---------- */
 
 async function convert() {
-  clearTimeout(timer);
-  const text = $('input').value;
-  if (!text.trim()) {
-    $('output').value = '';
-    refreshCounts();
-    return setStatus('idle', 'Entrée vide : colle un texte ou importe un fichier.');
-  }
-  const myRequest = ++requestId;
-  setStatus('busy', 'Conversion en cours…');
+  $('convert').disabled = true;
   try {
-    const response = await fetch('/api/convert', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, text, xsd: $('xsd').value }),
-    });
-    const data = await response.json();
-    if (myRequest !== requestId) return; // une conversion plus récente est partie entre-temps
-    if (data.ok) {
-      $('output').value = data.result;
-      const checked = $('xsd').value.trim() ? 'Le XML respecte le schéma XSD.' : 'Sans XSD : XML non validé.';
-      setStatus('ok', `${MODES[mode].from} → ${MODES[mode].to} réussi. ${checked}`);
-    } else {
-      $('output').value = '';
-      const [first, ...rest] = data.error.split('\n');
-      setStatus('error', first.replace(/[:\s]+$/, ''), rest.join('\n').trim() || null);
-    }
+    const { result } = await postJson('/api/convert', { from: from(), to: to(), input: $('input').value });
+    $('output').value = result;
+    showStatus('convert-status', `${from().toUpperCase()} → ${to().toUpperCase()} : conversion réussie.`, 'ok');
   } catch (err) {
-    if (myRequest !== requestId) return;
     $('output').value = '';
-    setStatus('error', 'Serveur injoignable. Lance « npm run web » puis recharge la page.');
+    showStatus('convert-status', err.message || 'Serveur injoignable : lance « npm run web ».', 'error');
+  } finally {
+    $('convert').disabled = false;
   }
-  refreshCounts();
 }
 
-function scheduleAuto() {
-  if (!$('auto').checked) return;
-  clearTimeout(timer);
-  timer = setTimeout(convert, 450);
+// Inverser : le résultat devient l'entrée, et DE / VERS s'échangent.
+function swap() {
+  if (to() === 'xsd') {
+    return showStatus('convert-status', "Un XSD ne se convertit pas : utilise-le plutôt dans la Validation, plus bas.", 'error');
+  }
+  const [oldFrom, oldTo] = [from(), to()];
+  choose('from', oldTo);
+  choose('to', oldFrom);
+  if ($('output').value) {
+    $('input').value = $('output').value;
+    $('output').value = '';
+  }
+  updateTags();
+  showStatus('convert-status', '', '');
+}
+
+// L'exemple est écrit en XML ; pour JSON ou YAML, on le fait convertir par le serveur.
+async function loadExample() {
+  try {
+    $('input').value = from() === 'xml'
+      ? EXAMPLE_XML
+      : (await postJson('/api/convert', { from: 'xml', to: from(), input: EXAMPLE_XML })).result;
+    convert();
+  } catch (err) {
+    showStatus('convert-status', err.message, 'error');
+  }
+}
+
+function download() {
+  if (!$('output').value) return showStatus('convert-status', "Rien à télécharger : convertis d'abord.", 'error');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([$('output').value], { type: 'text/plain;charset=utf-8' }));
+  link.download = `resultat.${to()}`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+async function copy() {
+  if (!$('output').value) return showStatus('convert-status', "Rien à copier : convertis d'abord.", 'error');
+  await navigator.clipboard.writeText($('output').value);
+  showStatus('convert-status', 'Résultat copié.', 'ok');
+}
+
+/* ---------- validation ---------- */
+
+async function validate() {
+  $('validate').disabled = true;
+  try {
+    const { valid, errors } = await postJson('/api/validate', { xml: $('xml').value, xsd: $('xsd').value });
+    showStatus('validate-status', valid
+      ? '✓ Le document respecte le schéma XSD.'
+      : `✗ Le document ne respecte pas le schéma :\n- ${errors.join('\n- ')}`, valid ? 'ok' : 'error');
+  } catch (err) {
+    showStatus('validate-status', err.message || 'Serveur injoignable.', 'error');
+  } finally {
+    $('validate').disabled = false;
+  }
+}
+
+function takeXml() {
+  const xml = from() === 'xml' ? $('input').value : to() === 'xml' ? $('output').value : '';
+  if (!xml.trim()) return showStatus('validate-status', "Il n'y a pas de XML dans la conversion ci-dessus.", 'error');
+  $('xml').value = xml;
+}
+
+function takeXsd() {
+  if (to() !== 'xsd' || !$('output').value) {
+    return showStatus('validate-status', "Génère d'abord un XSD : choisis VERS XSD puis Convertir.", 'error');
+  }
+  $('xsd').value = $('output').value;
 }
 
 /* ---------- fichiers ---------- */
 
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file, 'UTF-8');
-  });
-}
+const FORMAT_OF_EXTENSION = { xml: 'xml', json: 'json', yaml: 'yaml', yml: 'yaml' };
 
-async function loadInputFile(file) {
+async function loadFile(file, target) {
   if (!file) return;
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const wanted = MODE_FOR_EXT[ext];
-  if (wanted && MODES[mode].from !== MODES[wanted].from) setMode(wanted);
-  $('input').value = await readFile(file);
-  baseName = file.name.replace(/\.[^.]+$/, '') || 'resultat';
-  $('output').value = '';
-  refreshCounts();
-  if ($('auto').checked) convert();
-  else setStatus('idle', `« ${file.name} » chargé. Clique sur « Convertir ».`);
-}
-
-function downloadResult() {
-  const blob = new Blob([$('output').value], { type: 'text/plain;charset=utf-8' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = baseName + MODES[mode].outExt;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-async function copyResult() {
-  const value = $('output').value;
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    $('output').select();
-    document.execCommand('copy');
-    getSelection().removeAllRanges();
+  $(target).value = await file.text();
+  const format = FORMAT_OF_EXTENSION[file.name.split('.').pop().toLowerCase()];
+  if (target === 'input' && format) {
+    choose('from', format);
+    updateTags();
   }
-  const button = $('copy');
-  button.textContent = 'Copié';
-  setTimeout(() => { button.textContent = 'Copier'; }, 1400);
 }
 
+// Un seul <input type=file> pour tous les boutons « Ouvrir » : data-open dit quelle zone remplir.
+let openTarget = 'input';
+document.querySelectorAll('[data-open]').forEach((button) => button.addEventListener('click', () => {
+  openTarget = button.dataset.open;
+  $('file').click();
+}));
+$('file').addEventListener('change', async () => {
+  await loadFile($('file').files[0], openTarget);
+  $('file').value = ''; // permet de rouvrir le même fichier
+});
+
+const inputPanel = $('input-panel');
+inputPanel.addEventListener('dragover', (e) => { e.preventDefault(); inputPanel.classList.add('dragover'); });
+inputPanel.addEventListener('dragleave', () => inputPanel.classList.remove('dragover'));
+inputPanel.addEventListener('drop', (e) => {
+  e.preventDefault();
+  inputPanel.classList.remove('dragover');
+  loadFile(e.dataTransfer.files[0], 'input');
+});
 
 /* ---------- événements ---------- */
 
-document.querySelectorAll('.seg').forEach((button) => {
-  button.addEventListener('click', () => {
-    if (button.dataset.mode === mode) return;
-    setMode(button.dataset.mode);
-    $('output').value = '';
-    refreshCounts();
-    if ($('input').value.trim() && $('auto').checked) convert();
-    else setStatus('idle', 'Conversion changée : colle ton texte ou importe un fichier.');
-  });
-});
-
+document.querySelectorAll('input[name=from], input[name=to]').forEach((radio) => radio.addEventListener('change', () => {
+  updateTags();
+  if ($('input').value.trim()) convert();
+}));
 $('convert').addEventListener('click', convert);
-$('auto').addEventListener('change', () => { if ($('auto').checked && $('input').value.trim()) convert(); });
-
-$('input').addEventListener('input', () => { refreshCounts(); scheduleAuto(); });
-$('xsd').addEventListener('input', scheduleAuto);
-
+$('swap').addEventListener('click', swap);
+$('example').addEventListener('click', loadExample);
 $('clear').addEventListener('click', () => {
-  $('input').value = '';
-  $('output').value = '';
-  refreshCounts();
-  setStatus('idle', 'Prêt.');
+  $('input').value = $('output').value = '';
+  showStatus('convert-status', '', '');
   $('input').focus();
 });
-
-$('swap').addEventListener('click', () => {
-  if ($('swap').disabled) return;
-  $('input').value = $('output').value;
-  $('output').value = '';
-  setMode(MODES[mode].reverse);
-  refreshCounts();
-  if ($('auto').checked) convert();
-  else setStatus('idle', 'Entrée remplacée : clique sur « Convertir » pour revenir au format de départ.');
-});
-
-$('copy').addEventListener('click', copyResult);
-$('download').addEventListener('click', downloadResult);
-
-$('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', async (e) => { await loadInputFile(e.target.files[0]); e.target.value = ''; });
-
-// glisser-déposer sur le panneau d'entrée
-const paneIn = $('paneIn');
-['dragenter', 'dragover'].forEach((type) => paneIn.addEventListener(type, (e) => { e.preventDefault(); paneIn.classList.add('dragover'); }));
-['dragleave', 'drop'].forEach((type) => paneIn.addEventListener(type, () => paneIn.classList.remove('dragover')));
-paneIn.addEventListener('drop', (e) => { e.preventDefault(); loadInputFile(e.dataTransfer.files[0]); });
-
-// tiroir XSD
-function toggleXsd(open) {
-  $('xsdPanel').hidden = !open;
-  $('xsdToggle').setAttribute('aria-expanded', String(open));
-  if (open) $('xsdPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-$('xsdToggle').addEventListener('click', () => toggleXsd($('xsdPanel').hidden));
-$('xsdClose').addEventListener('click', () => toggleXsd(false));
-$('xsdImport').addEventListener('click', () => $('xsdFile').click());
-$('xsdFile').addEventListener('change', async (e) => {
-  if (e.target.files[0]) {
-    $('xsd').value = await readFile(e.target.files[0]);
-    setStatus('idle', `Schéma « ${e.target.files[0].name} » chargé.`);
-    scheduleAuto();
-  }
-  e.target.value = '';
-});
-
-// raccourcis clavier
+$('copy').addEventListener('click', copy);
+$('download').addEventListener('click', download);
+$('validate').addEventListener('click', validate);
+$('take-xml').addEventListener('click', takeXml);
+$('take-xsd').addEventListener('click', takeXsd);
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); convert(); }
-  if (e.key === 'Escape' && !$('xsdPanel').hidden) toggleXsd(false);
+  if (e.ctrlKey && e.key === 'Enter') convert();
 });
 
-/* ---------- démarrage ---------- */
-
-setMode(mode);
-refreshCounts();
+updateTags();

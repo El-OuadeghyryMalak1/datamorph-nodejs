@@ -1,35 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { xmlToJson, jsonToXml, xmlToYaml, yamlToXml } = require('../src/convert');
+const { convert } = require('../src/convert');
+const { validate } = require('../src/validate');
 const { xmlToObject } = require('../src/xml');
-const { repeatableElements } = require('../src/xsd');
-
-const XSD = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="bibliotheque">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="livre" maxOccurs="unbounded">
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="titre" type="xs:string"/>
-              <xs:element name="prix">
-                <xs:complexType>
-                  <xs:simpleContent>
-                    <xs:extension base="xs:decimal">
-                      <xs:attribute name="devise" type="xs:string" use="required"/>
-                    </xs:extension>
-                  </xs:simpleContent>
-                </xs:complexType>
-              </xs:element>
-            </xs:sequence>
-            <xs:attribute name="annee" type="xs:gYear" use="required"/>
-          </xs:complexType>
-        </xs:element>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-</xs:schema>`;
 
 const XML = `<bibliotheque>
   <livre annee="1965"><titre>Dune</titre><prix devise="MAD">120.50</prix></livre>
@@ -38,54 +12,60 @@ const XML = `<bibliotheque>
 
 const sameDocument = (a, b) => assert.deepEqual(xmlToObject(a), xmlToObject(b));
 
-test("l'XSD indique que <livre> est répétable", () => {
-  assert.deepEqual([...repeatableElements(XSD)], ['livre']);
-});
-
-test('XML -> JSON : attributs en @, texte en #text, livres en tableau', async () => {
-  const livres = JSON.parse(await xmlToJson(XML, XSD)).bibliotheque.livre;
+test('XML -> JSON : attributs en @, texte en #text, éléments répétés en tableau', () => {
+  const livres = JSON.parse(convert('xml', 'json', XML)).bibliotheque.livre;
   assert.equal(livres.length, 2);
   assert.equal(livres[0]['@annee'], '1965');
   assert.deepEqual(livres[0].prix, { '@devise': 'MAD', '#text': '120.50' });
 });
 
-test('aller-retour XML -> JSON -> XML : même document', async () => {
-  sameDocument(XML, await jsonToXml(await xmlToJson(XML, XSD), XSD));
+test('aller-retour XML -> JSON -> XML : même document', () => {
+  sameDocument(XML, convert('json', 'xml', convert('xml', 'json', XML)));
 });
 
-test('aller-retour XML -> YAML -> XML : même document', async () => {
-  sameDocument(XML, await yamlToXml(await xmlToYaml(XML, XSD), XSD));
+test('aller-retour XML -> YAML -> XML : même document', () => {
+  sameDocument(XML, convert('yaml', 'xml', convert('xml', 'yaml', XML)));
 });
 
-test("un seul livre reste un tableau (grâce à maxOccurs de l'XSD)", async () => {
-  const one = XML.replace(/\n  <livre annee="1943">.*<\/livre>/, '');
-  assert.ok(Array.isArray(JSON.parse(await xmlToJson(one, XSD)).bibliotheque.livre));
+test('JSON -> YAML -> JSON : même contenu', () => {
+  const json = convert('xml', 'json', XML);
+  assert.deepEqual(JSON.parse(convert('yaml', 'json', convert('json', 'yaml', json))), JSON.parse(json));
 });
 
-test("l'XSD est optionnel : n'importe quel XML est converti", async () => {
-  const json = JSON.parse(await xmlToJson('<catalogue><produit>Stylo</produit></catalogue>'));
-  assert.deepEqual(json, { catalogue: { produit: 'Stylo' } });
+test('XML -> XSD : le schéma généré valide le XML de départ', async () => {
+  const xsd = convert('xml', 'xsd', XML);
+  assert.match(xsd, /name="livre" maxOccurs="unbounded"/);
+  assert.match(xsd, /name="annee" type="xs:integer" use="required"/);
+  assert.match(xsd, /base="xs:decimal"/);
+  assert.equal((await validate(XML, xsd)).valid, true);
 });
 
-test('XML invalide pour l\'XSD (année "hier") : refusé avec un message', async () => {
-  await assert.rejects(xmlToJson(XML.replace('1965', 'hier'), XSD), /XML invalide.*hier/s);
+test('YAML -> XSD : élément optionnel (minOccurs="0") quand il manque parfois', async () => {
+  const yml = 'carnet:\n  contact:\n    - nom: Ali\n      tel: "0600"\n    - nom: Sara\n';
+  const xsd = convert('yaml', 'xsd', yml);
+  assert.match(xsd, /name="tel" minOccurs="0"/);
+  assert.equal((await validate(convert('yaml', 'xml', yml), xsd)).valid, true);
 });
 
-test('JSON qui donnerait un XML invalide (attribut obligatoire manquant) : refusé', async () => {
-  const json = JSON.parse(await xmlToJson(XML, XSD));
-  delete json.bibliotheque.livre[0]['@annee'];
-  await assert.rejects(jsonToXml(JSON.stringify(json), XSD), /XML invalide.*annee/s);
+test('validation : XML refusé par le XSD, avec la raison', async () => {
+  const xsd = convert('xml', 'xsd', XML);
+  const { valid, errors } = await validate(XML.replace('1965', 'hier'), xsd);
+  assert.equal(valid, false);
+  assert.match(errors.join('\n'), /hier/);
 });
 
-test('sans XSD, un XML mal formé est refusé avec ligne et colonne', async () => {
-  await assert.rejects(xmlToJson('<a>\n<b>x</a>'), /XML mal formé, ligne 2, colonne 5/);
+test('XML mal formé : refusé avec ligne et colonne', () => {
+  assert.throws(() => convert('xml', 'json', '<a>\n<b>x</a>'), /XML mal formé, ligne 2, colonne 5/);
 });
 
-test('JSON ou YAML cassé : message clair', async () => {
-  await assert.rejects(jsonToXml('{ "a": '), /^Error: JSON invalide/);
-  await assert.rejects(yamlToXml('a: [1, 2'), /^Error: YAML invalide/);
+test('JSON ou YAML cassé : message clair', () => {
+  assert.throws(() => convert('json', 'xml', '{ "a": '), /^Error: JSON invalide/);
+  assert.throws(() => convert('yaml', 'xml', 'a: [1, 2'), /^Error: YAML invalide/);
 });
 
-test('JSON avec deux racines : refusé', async () => {
-  await assert.rejects(jsonToXml('{ "a": "1", "b": "2" }'), /une clé racine/);
+test('cas refusés : deux racines, texte vide, format inconnu', async () => {
+  assert.throws(() => convert('json', 'xml', '{ "a": "1", "b": "2" }'), /une clé racine/);
+  assert.throws(() => convert('xml', 'json', '  '), /vide/);
+  assert.throws(() => convert('xml', 'pdf', XML), /Format de sortie inconnu/);
+  await assert.rejects(validate(XML, ''), /XSD est vide/);
 });

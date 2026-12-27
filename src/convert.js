@@ -1,35 +1,13 @@
-// Les 4 conversions. L'XSD est optionnel ; s'il est fourni :
-//  - XML -> JSON/YAML : on valide l'entrée avant de convertir ;
-//  - JSON/YAML -> XML : on valide l'XML reconstruit avant de le rendre.
+// Conversion d'un format vers un autre, en passant par un arbre d'objets JavaScript :
+//   texte (DE : xml | json | yaml)  ->  arbre  ->  texte (VERS : xml | json | yaml | xsd)
 const yaml = require('js-yaml');
 const { assertWellFormed, xmlToObject, objectToXml } = require('./xml');
-const { repeatableElements } = require('./xsd');
-const { assertValid } = require('./validate');
+const { generateXsd } = require('./xsd');
 
 // CORE_SCHEMA : garde les dates comme du texte (sinon "2026-12-10" devient un objet Date)
 const YAML_OPTS = { schema: yaml.CORE_SCHEMA };
 
-const hasXsd = (xsd) => Boolean(xsd && xsd.trim());
-
-async function xmlToTree(xml, xsd) {
-  if (!hasXsd(xsd)) {
-    assertWellFormed(xml);
-    return xmlToObject(xml);
-  }
-  await assertValid(xml, xsd, 'entrée');
-  return xmlToObject(xml, repeatableElements(xsd));
-}
-
-async function treeToXml(tree, xsd) {
-  if (tree === null || typeof tree !== 'object' || Array.isArray(tree) || Object.keys(tree).length !== 1) {
-    throw new Error("Il faut exactement une clé racine, qui sera l'élément racine du XML.");
-  }
-  const xml = objectToXml(tree);
-  if (hasXsd(xsd)) await assertValid(xml, xsd, 'sortie');
-  return xml;
-}
-
-// Le texte reçu devient un arbre ; une erreur de syntaxe est signalée avec le nom du format.
+// Une erreur de syntaxe JSON/YAML est signalée avec le nom du format.
 function parse(format, load, text) {
   try {
     return load(text);
@@ -38,20 +16,33 @@ function parse(format, load, text) {
   }
 }
 
-async function xmlToJson(xml, xsd) {
-  return JSON.stringify(await xmlToTree(xml, xsd), null, 2) + '\n';
+const READERS = {
+  xml: (text) => {
+    assertWellFormed(text);
+    return xmlToObject(text);
+  },
+  json: (text) => parse('JSON', JSON.parse, text),
+  yaml: (text) => parse('YAML', (t) => yaml.load(t, YAML_OPTS), text),
+};
+
+const WRITERS = {
+  xml: objectToXml,
+  json: (tree) => JSON.stringify(tree, null, 2) + '\n',
+  yaml: (tree) => yaml.dump(tree, { ...YAML_OPTS, lineWidth: -1 }),
+  xsd: generateXsd,
+};
+
+function convert(from, to, input) {
+  if (!READERS[from]) throw new Error(`Format d'entrée inconnu : ${from}. Choix : xml, json, yaml.`);
+  if (!WRITERS[to]) throw new Error(`Format de sortie inconnu : ${to}. Choix : xml, json, yaml, xsd.`);
+  if (!input || !input.trim()) throw new Error('Le texte à convertir est vide.');
+
+  const tree = READERS[from](input);
+  // XML et XSD ont besoin d'un seul élément racine : { "bibliotheque": { ... } }
+  if (!tree || typeof tree !== 'object' || Array.isArray(tree) || Object.keys(tree).length !== 1) {
+    throw new Error("Il faut exactement une clé racine, qui sera l'élément racine du XML.");
+  }
+  return WRITERS[to](tree);
 }
 
-async function jsonToXml(json, xsd) {
-  return treeToXml(parse('JSON', JSON.parse, json), xsd);
-}
-
-async function xmlToYaml(xml, xsd) {
-  return yaml.dump(await xmlToTree(xml, xsd), { ...YAML_OPTS, lineWidth: -1 });
-}
-
-async function yamlToXml(text, xsd) {
-  return treeToXml(parse('YAML', (t) => yaml.load(t, YAML_OPTS), text), xsd);
-}
-
-module.exports = { xmlToJson, jsonToXml, xmlToYaml, yamlToXml };
+module.exports = { convert };

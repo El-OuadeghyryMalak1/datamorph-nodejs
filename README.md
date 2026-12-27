@@ -1,115 +1,80 @@
 # xml-converter
 
-Convertisseur **XML ↔ JSON** et **XML ↔ YAML** en Node.js, avec validation par un schéma **XSD** (optionnelle).
-TP du module *Échange de données et interopérabilité* (Master WISD).
+Application web en **Node.js** pour convertir des données entre **XML, JSON et YAML**,
+**générer un schéma XSD** à partir d'un document, et **valider** un XML avec son XSD.
 
-Le convertisseur est générique : il accepte **n'importe quel XML**. Si un XSD est fourni, le XML est validé ;
-sinon il est seulement vérifié (bien formé) puis converti.
+TP du module *Échange de données et interopérabilité* (Master WISD, FSDM Fès).
 
-## Installation
+## Lancer le projet
+
+Prérequis : Node.js 18 ou plus.
 
 ```bash
 npm install
+npm run web      # interface : http://localhost:3000
+npm test         # tests automatiques
 ```
 
-Node.js 18 ou plus. Aucun outil externe (la validation XSD utilise `xmllint-wasm`, du libxml2 compilé en WebAssembly).
+## Ce que fait l'application
 
-## Utilisation
+**Conversion** : on choisit un format **DE** (XML, JSON, YAML) et un format **VERS** (XML, JSON, YAML, XSD).
 
-```bash
-node src/cli.js <commande> <entrée> [--xsd <schema.xsd>] [--out <sortie>]
-```
-
-| Commande   | Rôle                                   |
-|------------|----------------------------------------|
-| `xml2json` | XML → JSON                             |
-| `json2xml` | JSON → XML                             |
-| `xml2yaml` | XML → YAML                             |
-| `yaml2xml` | YAML → XML                             |
-| `validate` | vérifie qu'un XML respecte l'XSD (`--xsd` obligatoire) |
-
-`--xsd` est optionnel pour les conversions. Sans `--out`, le résultat s'affiche dans le terminal.
-
-```bash
-npm test                                              # 11 tests (aller-retour, validation, cas d'erreur)
-node src/cli.js xml2json livres.xml                   # sans XSD
-node src/cli.js xml2json livres.xml --xsd livres.xsd  # avec validation XSD
-```
-
-## Interface web (optionnelle)
-
-```bash
-npm run web
-```
-
-Puis ouvrir <http://localhost:3000>. Thème sombre, sans dépendance côté navigateur.
-
-- **4 conversions** au choix (XML → JSON, JSON → XML, XML → YAML, YAML → XML).
-- **Conversion auto** : le résultat se met à jour pendant la saisie.
-- **Importer** un fichier (bouton ou glisser-déposer) : la conversion adaptée est choisie d'après l'extension.
-- **Copier** et **Télécharger** le résultat (le fichier garde le nom d'origine et prend la bonne extension).
-- **⇄ Inverser** : le résultat devient l'entrée, dans le sens inverse (pratique pour tester l'aller-retour).
-- **Schéma XSD (optionnel)** : à coller ou importer (bouton en haut à droite). Vide : conversion sans validation.
-- Raccourcis : `Ctrl + Entrée` convertit, `Échap` ferme le panneau XSD.
-- Les erreurs s'affichent sous les panneaux : XML mal formé (ligne, colonne), XML refusé par l'XSD, JSON/YAML invalide.
+**Validation XSD** : on colle un document XML et un schéma XSD, puis on clique sur **Valider**.
+Les boutons « Reprendre » récupèrent le XML et le XSD de la partie Conversion.
 
 ## Comment ça marche
 
 ```
-XML  ──(1) validation XSD──▶ (2) parser XML ──▶ arbre d'objets ──▶ JSON / YAML
-JSON / YAML ──▶ arbre d'objets ──▶ (3) construction XML ──(4) validation XSD──▶ XML
+texte (XML | JSON | YAML) ──lecture──▶ arbre d'objets JavaScript ──écriture──▶ texte (XML | JSON | YAML | XSD)
 ```
 
-1. **Validation de l'entrée** (si un XSD est fourni) : un XML qui ne respecte pas l'XSD est refusé, avec la ligne et la raison. Sans XSD, on vérifie seulement que le XML est bien formé.
-2. **Parser XML** (`fast-xml-parser`) : le document devient un arbre d'objets JavaScript.
-3. **Reconstruction** : l'arbre redevient un document XML.
-4. **Validation de la sortie** (si un XSD est fourni) : l'XML reconstruit à partir d'un JSON/YAML est aussi vérifié.
+JSON et YAML n'ont pas d'attributs. On utilise donc ces règles :
 
-### Conventions (JSON et YAML n'ont pas d'attributs)
+| En XML                                  | En JSON / YAML     |
+|-----------------------------------------|--------------------|
+| attribut `annee="1965"`                 | clé `"@annee"`     |
+| texte d'un élément qui a des attributs  | clé `"#text"`      |
+| élément répété                          | tableau `[ ... ]`  |
 
-| En XML                                   | En JSON / YAML                               |
-|------------------------------------------|----------------------------------------------|
-| attribut `date="..."`                    | clé `"@date"`                                |
-| texte d'un élément qui a des attributs   | clé `"#text"`                                |
-| élément répétable                        | tableau `[ ... ]`                            |
+**Génération du XSD** : pour chaque élément, l'application regarde tous ses exemples dans le document :
+- un élément répété devient `maxOccurs="unbounded"`, un élément parfois absent `minOccurs="0"` ;
+- un attribut toujours présent devient `use="required"` ;
+- le type est deviné d'après les valeurs : `xs:integer`, `xs:decimal`, `xs:boolean`, `xs:date`, `xs:dateTime`, sinon `xs:string`.
 
-### Rôle de l'XSD dans la conversion
+**Validation** : `xmllint-wasm` (libxml2 compilé en WebAssembly). Rien à installer, et aucun accès aux fichiers du serveur.
 
-Un élément déclaré avec `maxOccurs="unbounded"` (ou > 1) est **toujours un tableau**, même s'il n'y en a qu'un seul dans le document.
-Sans XSD, une bibliothèque avec un seul `<livre>` donnerait un objet au lieu d'un tableau : le JSON changerait de forme selon les données.
+## API
 
-Exemple :
+| Requête                | Corps (JSON)                   | Réponse                                  |
+|------------------------|--------------------------------|------------------------------------------|
+| `POST /api/convert`    | `{ "from", "to", "input" }`    | `{ "result" }` ou `400 { "error" }`      |
+| `POST /api/validate`   | `{ "xml", "xsd" }`             | `{ "valid", "errors" }` ou `400 { "error" }` |
 
-```json
-{
-  "bibliotheque": {
-    "livre": [
-      {
-        "@annee": "1965",
-        "titre": "Dune",
-        "prix": { "@devise": "MAD", "#text": "120.50" }
-      }
-    ]
-  }
-}
+## Ligne de commande
+
+```bash
+node src/cli.js xml json livres.xml                 # affiche le JSON
+node src/cli.js xml xsd livres.xml --out livres.xsd # génère le XSD dans un fichier
+node src/cli.js validate livres.xml livres.xsd      # valide
 ```
 
 ## Structure du projet
 
 ```
-src/xsd.js        lit l'XSD : quels éléments se répètent
-src/xml.js        parser XML <-> arbre d'objets
-src/validate.js   validation XSD (xmllint-wasm)
-src/convert.js    les 4 conversions
+src/xml.js        XML ⇄ arbre d'objets (règles @ et #text), vérifie que le XML est bien formé
+src/xsd.js        génère un XSD à partir d'un arbre
+src/convert.js    conversion DE → VERS
+src/validate.js   validation XML + XSD
+src/server.js     serveur web (module http de Node, sans framework)
 src/cli.js        ligne de commande
-src/server.js     serveur de l'interface web (module http, sans dépendance)
-public/           page web (index.html, app.js, style.css)
-test/             tests node:test
+public/           interface web (index.html, style.css, app.js)
+test/             tests (node:test)
 ```
 
 ## Limites connues
 
-- Les valeurs restent du **texte** en JSON/YAML (`"8.5"`, pas `8.5`) : c'est sans perte, et l'XSD fait foi pour les types.
-- Les éléments répétables sont repérés **par leur nom** dans l'XSD ; sans XSD, un élément présent une seule fois devient un objet, pas un tableau.
-- Le XML reconstruit suit l'ordre des clés du JSON/YAML : dans un fichier modifié à la main, cet ordre doit respecter la `sequence` de l'XSD, sinon la validation refuse le résultat.
-- Pas de support des espaces de noms XML complexes, ni du contenu mixte (texte + éléments mélangés).
+- Les valeurs restent du **texte** en JSON/YAML (`"1965"`, pas `1965`).
+- Le XSD généré est **deviné** à partir d'un seul document : il faut parfois l'ajuster à la main
+  (par exemple, une liste fermée de valeurs devient `xs:string`).
+- L'ordre des enfants de noms différents mélangés (`a, b, a`) n'est pas conservé, et le contenu mixte
+  (texte + éléments mélangés, comme en XHTML) n'est pas géré.
