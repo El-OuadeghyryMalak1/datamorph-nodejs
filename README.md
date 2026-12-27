@@ -1,80 +1,82 @@
-# xml-converter
+# DataMorph (Node.js)
 
-Application web en **Node.js** pour convertir des données entre **XML, JSON et YAML**,
-**générer un schéma XSD** à partir d'un document, et **valider** un XML avec son XSD.
+A **Node.js** web app that converts data between **XML, JSON and YAML**,
+**generates an XSD schema** from a document, and **validates** an XML document against an XSD.
 
-TP du module *Échange de données et interopérabilité* (Master WISD, FSDM Fès).
+Lab project for the *Data Exchange and Interoperability* module (Master WISD, FSDM Fez).
 
-## Lancer le projet
+## Run the project
 
-Prérequis : Node.js 18 ou plus.
+Requirements: Node.js 18 or later.
 
 ```bash
 npm install
-npm run web      # interface : http://localhost:3000
-npm test         # tests automatiques
+npm run web      # web interface: http://localhost:3000
+npm test         # automated tests
 ```
 
-## Ce que fait l'application
+## What the app does
 
-**Conversion** : on choisit un format **DE** (XML, JSON, YAML) et un format **VERS** (XML, JSON, YAML, XSD).
+**Convert tab**: pick a **source** format (XML, JSON, YAML) and a **target** format (XML, JSON, YAML, XSD).
+Choosing XSD as the target generates a schema from your data.
 
-**Validation XSD** : on colle un document XML et un schéma XSD, puis on clique sur **Valider**.
-Les boutons « Reprendre » récupèrent le XML et le XSD de la partie Conversion.
+**Validate with XSD tab**: paste an XML document and an XSD schema, then click **Check document**.
+Each error shows its line; clicking it selects that line in the document.
+After generating an XSD, the **Validate with this XSD** button fills this tab for you.
 
-## Comment ça marche
+## How it works
 
 ```
-texte (XML | JSON | YAML) ──lecture──▶ arbre d'objets JavaScript ──écriture──▶ texte (XML | JSON | YAML | XSD)
+text (XML | JSON | YAML) ──read──▶ JavaScript object tree ──write──▶ text (XML | JSON | YAML | XSD)
 ```
 
-JSON et YAML n'ont pas d'attributs. On utilise donc ces règles :
+JSON and YAML have no attributes, so the app uses these rules:
 
-| En XML                                  | En JSON / YAML     |
-|-----------------------------------------|--------------------|
-| attribut `annee="1965"`                 | clé `"@annee"`     |
-| texte d'un élément qui a des attributs  | clé `"#text"`      |
-| élément répété                          | tableau `[ ... ]`  |
+| In XML                                      | In JSON / YAML     |
+|---------------------------------------------|--------------------|
+| attribute `year="1965"`                     | key `"@year"`      |
+| text of an element that also has attributes | key `"#text"`      |
+| repeated element                            | array `[ ... ]`    |
 
-**Génération du XSD** : pour chaque élément, l'application regarde tous ses exemples dans le document :
-- un élément répété devient `maxOccurs="unbounded"`, un élément parfois absent `minOccurs="0"` ;
-- un attribut toujours présent devient `use="required"` ;
-- le type est deviné d'après les valeurs : `xs:integer`, `xs:decimal`, `xs:boolean`, `xs:date`, `xs:dateTime`, sinon `xs:string`.
+**XSD generation**: for each element, the app looks at every occurrence in the document:
+- a repeated element gets `maxOccurs="unbounded"`, an element that is sometimes missing gets `minOccurs="0"`;
+- an attribute present every time gets `use="required"`;
+- the type is guessed from the values: `xs:integer`, `xs:decimal`, `xs:boolean`, `xs:date`, `xs:dateTime`, otherwise `xs:string`.
 
-**Validation** : `xmllint-wasm` (libxml2 compilé en WebAssembly). Rien à installer, et aucun accès aux fichiers du serveur.
+**Validation**: `xmllint-wasm` (libxml2 compiled to WebAssembly). Nothing else to install, and no access to the server's files.
 
 ## API
 
-| Requête                | Corps (JSON)                   | Réponse                                  |
-|------------------------|--------------------------------|------------------------------------------|
-| `POST /api/convert`    | `{ "from", "to", "input" }`    | `{ "result" }` ou `400 { "error" }`      |
-| `POST /api/validate`   | `{ "xml", "xsd" }`             | `{ "valid", "errors" }` ou `400 { "error" }` |
+| Request               | Body (JSON)                    | Response                                     |
+|-----------------------|--------------------------------|----------------------------------------------|
+| `POST /api/convert`   | `{ "from", "to", "input" }`    | `{ "result" }` or `400 { "error" }`          |
+| `POST /api/validate`  | `{ "xml", "xsd" }`             | `{ "valid", "errors" }` or `400 { "error" }` |
 
-## Ligne de commande
+## Command line
 
 ```bash
-node src/cli.js xml json livres.xml                 # affiche le JSON
-node src/cli.js xml xsd livres.xml --out livres.xsd # génère le XSD dans un fichier
-node src/cli.js validate livres.xml livres.xsd      # valide
+node src/cli.js xml json books.xml                 # prints the JSON
+node src/cli.js xml xsd books.xml --out books.xsd  # writes the generated XSD to a file
+node src/cli.js validate books.xml books.xsd       # validates
 ```
 
-## Structure du projet
+## Project structure
 
 ```
-src/xml.js        XML ⇄ arbre d'objets (règles @ et #text), vérifie que le XML est bien formé
-src/xsd.js        génère un XSD à partir d'un arbre
-src/convert.js    conversion DE → VERS
-src/validate.js   validation XML + XSD
-src/server.js     serveur web (module http de Node, sans framework)
-src/cli.js        ligne de commande
-public/           interface web (index.html, style.css, app.js)
+src/xml.js        XML ⇄ object tree (@ and #text rules), checks that the XML is well-formed
+src/xsd.js        generates an XSD from a tree
+src/convert.js    source → target conversion
+src/validate.js   XML + XSD validation
+src/server.js     web server (Node's http module, no framework)
+src/cli.js        command line
+public/           web interface (index.html, style.css, app.js)
 test/             tests (node:test)
 ```
 
-## Limites connues
+## Known limitations
 
-- Les valeurs restent du **texte** en JSON/YAML (`"1965"`, pas `1965`).
-- Le XSD généré est **deviné** à partir d'un seul document : il faut parfois l'ajuster à la main
-  (par exemple, une liste fermée de valeurs devient `xs:string`).
-- L'ordre des enfants de noms différents mélangés (`a, b, a`) n'est pas conservé, et le contenu mixte
-  (texte + éléments mélangés, comme en XHTML) n'est pas géré.
+- Values stay **strings** in JSON/YAML (`"1965"`, not `1965`).
+- The generated XSD is **guessed** from a single document, so it may need manual tweaks
+  (for example, a closed list of values becomes `xs:string`).
+- The order of mixed children with different names (`a, b, a`) is not kept, and mixed content
+  (text and elements interleaved, as in XHTML) is not supported.
