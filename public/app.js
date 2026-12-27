@@ -48,12 +48,12 @@ async function postJson(url, body) {
 async function convert() {
   $('convert').disabled = true;
   try {
-    const { result } = await postJson('/api/convert', { from: from(), to: to(), input: $('input').value });
+    const { result } = await postJson('api/convert', { from: from(), to: to(), input: $('input').value });
     $('output').value = result;
     showStatus('convert-status', `${from().toUpperCase()} → ${to().toUpperCase()} : conversion réussie.`, 'ok');
   } catch (err) {
     $('output').value = '';
-    showStatus('convert-status', err.message || 'Serveur injoignable : lance « npm run web ».', 'error');
+    showStatus('convert-status', err.message || 'Serveur injoignable.', 'error');
   } finally {
     $('convert').disabled = false;
   }
@@ -80,7 +80,7 @@ async function loadExample() {
   try {
     $('input').value = from() === 'xml'
       ? EXAMPLE_XML
-      : (await postJson('/api/convert', { from: 'xml', to: from(), input: EXAMPLE_XML })).result;
+      : (await postJson('api/convert', { from: 'xml', to: from(), input: EXAMPLE_XML })).result;
     convert();
   } catch (err) {
     showStatus('convert-status', err.message, 'error');
@@ -107,7 +107,7 @@ async function copy() {
 async function validate() {
   $('validate').disabled = true;
   try {
-    const { valid, errors } = await postJson('/api/validate', { xml: $('xml').value, xsd: $('xsd').value });
+    const { valid, errors } = await postJson('api/validate', { xml: $('xml').value, xsd: $('xsd').value });
     showStatus('validate-status', valid
       ? '✓ Le document respecte le schéma XSD.'
       : `✗ Le document ne respecte pas le schéma :\n- ${errors.join('\n- ')}`, valid ? 'ok' : 'error');
