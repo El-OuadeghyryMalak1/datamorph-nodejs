@@ -26,13 +26,13 @@ function readJsonBody(req) {
     let data = '';
     req.on('data', (chunk) => {
       data += chunk;
-      if (data.length > 2_000_000) reject(new Error('Entrée trop grande (2 Mo maximum).'));
+      if (data.length > 2_000_000) reject(new Error('Input too large (2 MB maximum).'));
     });
     req.on('end', () => {
       try {
         resolve(JSON.parse(data));
       } catch {
-        reject(new Error('Corps de requête invalide : JSON attendu.'));
+        reject(new Error('Invalid request body: JSON expected.'));
       }
     });
   });

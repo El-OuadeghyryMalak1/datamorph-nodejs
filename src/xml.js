@@ -24,7 +24,7 @@ function assertWellFormed(xml) {
   const result = XMLValidator.validate(xml);
   if (result !== true) {
     const { line, col, msg } = result.err;
-    throw new Error(`XML mal formé, ligne ${line}${col ? `, colonne ${col}` : ''} : ${msg}`);
+    throw new Error(`Invalid XML. Line ${line}${col ? `, column ${col}` : ''}: ${msg}`);
   }
 }
 

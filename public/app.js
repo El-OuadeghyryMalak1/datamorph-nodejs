@@ -1,18 +1,18 @@
 const $ = (id) => document.getElementById(id);
 
 const EXAMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
-<bibliotheque>
-  <livre annee="1965">
-    <titre>Dune</titre>
-    <auteur>Frank Herbert</auteur>
-    <prix devise="MAD">120.50</prix>
-  </livre>
-  <livre annee="1943">
-    <titre>Le Petit Prince</titre>
-    <auteur>Antoine de Saint-Exupéry</auteur>
-    <prix devise="EUR">8</prix>
-  </livre>
-</bibliotheque>
+<library>
+  <book year="1965">
+    <title>Dune</title>
+    <author>Frank Herbert</author>
+    <price currency="MAD">120.50</price>
+  </book>
+  <book year="1943">
+    <title>The Little Prince</title>
+    <author>Antoine de Saint-Exupéry</author>
+    <price currency="EUR">8</price>
+  </book>
+</library>
 `;
 
 const from = () => document.querySelector('input[name=from]:checked').value;
@@ -32,7 +32,7 @@ function refreshStats() {
   const describe = (text, format) => {
     if (!text) return '';
     const kb = (new Blob([text]).size / 1024).toFixed(1);
-    return `${format.toUpperCase()} · ${text.split('\n').length} lignes · ${kb} Ko`;
+    return `${format.toUpperCase()} · ${text.split('\n').length} lines · ${kb} KB`;
   };
   const left = describe($('input').value, from());
   const right = describe($('output').value, to());
@@ -59,7 +59,7 @@ document.querySelectorAll('textarea').forEach((textarea) => {
 });
 
 function updateTags() {
-  for (const [tagId, name, format] of [['from-tag', 'entree', from()], ['to-tag', 'resultat', to()]]) {
+  for (const [tagId, name, format] of [['from-tag', 'input', from()], ['to-tag', 'result', to()]]) {
     $(tagId).textContent = `${name}.${format}`;
     $(tagId).dataset.format = format;
   }
@@ -68,7 +68,7 @@ function updateTags() {
 }
 
 function setStatus(text, kind = '') {
-  $('convert-status').textContent = text || 'Prêt.';
+  $('convert-status').textContent = text || 'Ready.';
   $('convert-status').className = kind;
 }
 
@@ -101,10 +101,10 @@ async function convert() {
   try {
     const { result } = await postJson('api/convert', { from: from(), to: to(), input: $('input').value });
     setText('output', result);
-    setStatus(`${from().toUpperCase()} → ${to().toUpperCase()} : ${to() === 'xsd' ? 'schéma généré.' : 'conversion réussie.'}`, 'ok');
+    setStatus(`${from().toUpperCase()} → ${to().toUpperCase()}: ${to() === 'xsd' ? 'schema generated.' : 'converted.'}`, 'ok');
   } catch (err) {
     setText('output', '');
-    setStatus(err.message || 'Serveur injoignable.', 'error');
+    setStatus(err.message || 'Server unreachable.', 'error');
   } finally {
     $('convert').disabled = false;
   }
@@ -112,7 +112,7 @@ async function convert() {
 
 // Inverser : le résultat devient la source, et source / cible s'échangent.
 function swap() {
-  if (to() === 'xsd') return setStatus("Un XSD ne se convertit pas : utilisez-le dans l'onglet « Valider avec un XSD ».", 'error');
+  if (to() === 'xsd') return setStatus('An XSD cannot be converted: use it in the "Validate with XSD" tab.', 'error');
   const [oldFrom, oldTo] = [from(), to()];
   choose('from', oldTo);
   choose('to', oldFrom);
@@ -137,18 +137,18 @@ async function loadExample() {
 }
 
 function download() {
-  if (!$('output').value) return setStatus("Rien à télécharger : convertissez d'abord.", 'error');
+  if (!$('output').value) return setStatus('Nothing to download: convert first.', 'error');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([$('output').value], { type: 'text/plain;charset=utf-8' }));
-  link.download = `resultat.${to()}`;
+  link.download = `result.${to()}`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
 
 async function copy() {
-  if (!$('output').value) return setStatus("Rien à copier : convertissez d'abord.", 'error');
+  if (!$('output').value) return setStatus('Nothing to copy: convert first.', 'error');
   await navigator.clipboard.writeText($('output').value);
-  setStatus('Résultat copié.', 'ok');
+  setStatus('Result copied.', 'ok');
 }
 
 /* ---------- validation ---------- */
@@ -160,13 +160,13 @@ function showVerdict(kind, title, errors = []) {
   if (!errors.length) return;
   const list = document.createElement('ul');
   for (const error of errors) {
-    const line = Number(/^Ligne (\d+)/.exec(error)?.[1]);
+    const line = Number(/^Line (\d+)/.exec(error)?.[1]);
     const button = document.createElement('button');
     button.type = 'button';
-    button.innerHTML = line ? `<b>Ligne ${line}</b>` : '';
-    button.append(line ? error.replace(/^Ligne \d+/, '') : error);
+    button.innerHTML = line ? `<b>Line ${line}</b>` : '';
+    button.append(line ? error.replace(/^Line \d+/, '') : error);
     if (line) button.addEventListener('click', () => selectLine($('xml'), line));
-    list.append(Object.assign(document.createElement('li'), { title: 'Aller à cette ligne' }));
+    list.append(Object.assign(document.createElement('li'), { title: 'Go to this line' }));
     list.lastChild.append(button);
   }
   box.append(list);
@@ -185,10 +185,10 @@ async function validate() {
   $('validate').disabled = true;
   try {
     const { valid, errors } = await postJson('api/validate', { xml: $('xml').value, xsd: $('xsd').value });
-    if (valid) showVerdict('ok', '✓ Le document respecte le schéma XSD.');
-    else showVerdict('error', `✗ ${errors.length} erreur(s). Cliquez sur une erreur pour voir la ligne :`, errors);
+    if (valid) showVerdict('ok', '✓ The document matches the XSD schema.');
+    else showVerdict('error', `✗ ${errors.length} error(s). Click an error to see the line:`, errors);
   } catch (err) {
-    showVerdict('error', err.message || 'Serveur injoignable.');
+    showVerdict('error', err.message || 'Server unreachable.');
   } finally {
     $('validate').disabled = false;
   }
@@ -196,7 +196,7 @@ async function validate() {
 
 function takeXml() {
   const xml = from() === 'xml' ? $('input').value : to() === 'xml' ? $('output').value : '';
-  if (!xml.trim()) return showVerdict('error', "Il n'y a pas de XML dans l'onglet Convertir.");
+  if (!xml.trim()) return showVerdict('error', 'There is no XML in the Convert tab.');
   setText('xml', xml);
 }
 
@@ -216,7 +216,7 @@ async function goValidate() {
 
 function takeXsd() {
   if (to() !== 'xsd' || !$('output').value) {
-    return showVerdict('error', "Générez d'abord un XSD : onglet Convertir, cible XSD, puis Convertir.");
+    return showVerdict('error', 'Generate an XSD first: Convert tab, target XSD, then Convert.');
   }
   setText('xsd', $('output').value);
 }

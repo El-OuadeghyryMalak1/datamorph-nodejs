@@ -55,17 +55,17 @@ test('validation : XML refusé par le XSD, avec la raison', async () => {
 });
 
 test('XML mal formé : refusé avec ligne et colonne', () => {
-  assert.throws(() => convert('xml', 'json', '<a>\n<b>x</a>'), /XML mal formé, ligne 2, colonne 5/);
+  assert.throws(() => convert('xml', 'json', '<a>\n<b>x</a>'), /Invalid XML. Line 2, column 5/);
 });
 
 test('JSON ou YAML cassé : message clair', () => {
-  assert.throws(() => convert('json', 'xml', '{ "a": '), /^Error: JSON invalide/);
-  assert.throws(() => convert('yaml', 'xml', 'a: [1, 2'), /^Error: YAML invalide/);
+  assert.throws(() => convert('json', 'xml', '{ "a": '), /^Error: Invalid JSON/);
+  assert.throws(() => convert('yaml', 'xml', 'a: [1, 2'), /^Error: Invalid YAML/);
 });
 
 test('cas refusés : deux racines, texte vide, format inconnu', async () => {
-  assert.throws(() => convert('json', 'xml', '{ "a": "1", "b": "2" }'), /une clé racine/);
-  assert.throws(() => convert('xml', 'json', '  '), /vide/);
-  assert.throws(() => convert('xml', 'pdf', XML), /Format de sortie inconnu/);
-  await assert.rejects(validate(XML, ''), /XSD est vide/);
+  assert.throws(() => convert('json', 'xml', '{ "a": "1", "b": "2" }'), /one root key/);
+  assert.throws(() => convert('xml', 'json', '  '), /empty/);
+  assert.throws(() => convert('xml', 'pdf', XML), /Unknown target format/);
+  await assert.rejects(validate(XML, ''), /XSD schema is empty/);
 });

@@ -12,7 +12,7 @@ function parse(format, load, text) {
   try {
     return load(text);
   } catch (err) {
-    throw new Error(`${format} invalide : ${err.message.split('\n')[0]}`);
+    throw new Error(`Invalid ${format}: ${err.message.split('\n')[0]}`);
   }
 }
 
@@ -33,14 +33,14 @@ const WRITERS = {
 };
 
 function convert(from, to, input) {
-  if (!READERS[from]) throw new Error(`Format d'entrée inconnu : ${from}. Choix : xml, json, yaml.`);
-  if (!WRITERS[to]) throw new Error(`Format de sortie inconnu : ${to}. Choix : xml, json, yaml, xsd.`);
-  if (!input || !input.trim()) throw new Error('Le texte à convertir est vide.');
+  if (!READERS[from]) throw new Error(`Unknown source format: ${from}. Choose xml, json or yaml.`);
+  if (!WRITERS[to]) throw new Error(`Unknown target format: ${to}. Choose xml, json, yaml or xsd.`);
+  if (!input || !input.trim()) throw new Error('The input is empty.');
 
   const tree = READERS[from](input);
   // XML et XSD ont besoin d'un seul élément racine : { "bibliotheque": { ... } }
   if (!tree || typeof tree !== 'object' || Array.isArray(tree) || Object.keys(tree).length !== 1) {
-    throw new Error("Il faut exactement une clé racine, qui sera l'élément racine du XML.");
+    throw new Error('Exactly one root key is required: it becomes the root element of the XML.');
   }
   return WRITERS[to](tree);
 }
